@@ -994,6 +994,11 @@ void stream_cmd_toggle_test_mode(void)
 
 void stream_cmd_print_stats(void)
 {
+	radio_lock();
+	unsigned tx_frames = tx_seq_num;
+	radio_unlock();
+	printf("Test TX frames: %u\r\n", tx_frames);
+	radio_print_last_rx();
 	printf("Test stats: frames=%u dropped=%u dup=%u corrupt=%u gaps=%u overflow=%u/%u\r\n",
 	       rx_frame_count, rx_dropped_count, rx_duplicate_count, rx_corrupt_count,
 	       rx_gap_count, rx_overflow_count, rx_overflow_bytes);

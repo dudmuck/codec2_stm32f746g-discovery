@@ -103,9 +103,9 @@ all of this.
 - Packet status after a received LoRa packet gives `snr_pkt_raw` (quarter dB),
   `rssi_signal_pkt_in_dbm` (signal power with noise removed), `rssi_pkt_in_dbm`
   (total power) and `detector` (which detector received it).
-- The firmware reads only `rssi_pkt_in_dbm` and `snr_pkt_raw` today, in
-  `LR20xx_service()` in `src/radio/lr20xx.c`, and passes them to `rxDoneCB()` in
-  `src/radio/radio.c`.
+- `LR20xx_service()` in `src/radio/lr20xx.c` reads the packet status at RX_DONE
+  and passes the two RSSI readings and SNR to `rxDoneCB()`. The `?` command
+  prints those readings from the last completed packet.
 - "Side detectors" let one receiver listen on several spreading factors at
   once. Limits, from `lr20xx_radio_lora.h`: same bandwidth as the main
   detector; the main detector must have the lowest SF; all SFs different and
@@ -507,12 +507,22 @@ unknown key. Check: boot banner, rate selection from console and touch screen,
 radio initialisation (the firmware loops printing "radio reset" if the LR2021
 does not answer), audio in both directions, `K` (stack usage of every thread),
 the encode time printed at each unkey. Then two stations: `T` on both for
-numbered test frames, key one with `t` / `r`, read counts with `S`;
-`test_radio_link.sh` at the top of the repository automates this (the two
-serial devices are hard-coded at its top, and it stops at 64K). Put the logic
-analyzer on SCK, MOSI, MISO, NSS, BUSY and DIO8 and compare the FIFO threshold
-interrupts with `tests/host_sim/sim_radio.c`; correct the simulation where it
-differs.
+numbered test frames, key one with `t` / `r`, and read counts and last packet
+metrics with `?`. `S` toggles the speaker sine tone. Run `test_radio_link.sh`
+in both directions (swap `TX_DEV` and `RX_DEV` using the ST-Link by-id paths).
+It covers all nine rates and captures the console, radio setting and stack
+usage from both boards. For the terminated radiated bench, build with
+`CONFIG_APP_TX_DBM=22`. Restore the default −5 dBm or lower before any RF
+cable is connected. Get the owner's approval before changing RF connections.
+Record the packet metrics per rate in both directions. Treat a failed run
+as a firmware candidate only when the observed SNR is well above the
+provisional limit in 4.4 for the actual SF.
+
+The owner selects a rate from the touch screen after reset and listens to
+speech in both directions in normal mode. For the FIFO check, the owner
+connects the logic analyzer to SCK, MOSI, MISO, NSS, BUSY and DIO8 and captures
+a numbered test over. Compare the FIFO threshold interrupts with
+`tests/host_sim/sim_radio.c` and correct the simulation where it differs.
 *Exit:* all nine fixed rates pass between two stations with no dropped or
 duplicated frames, audio is intelligible, no stack above 80 %.
 

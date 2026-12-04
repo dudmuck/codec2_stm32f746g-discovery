@@ -40,8 +40,10 @@ here.
 
 Pick the Opus rate on the touch screen or send `0`..`8` on the console. PTT is
 the blue button, or `t` / `r` on the console. The single-key console commands
-are those of the FreeRTOS firmware (any other key lists them), so
-`test_radio_link.sh` works unchanged; `K` is new and prints thread stack usage.
+are those of the FreeRTOS firmware (any other key lists them). `?` prints
+test counts and the last packet's reception metrics. `K` prints thread stack
+usage. The repository's `test_radio_link.sh` runs all nine fixed rates and
+accepts `TX_DEV` and `RX_DEV` overrides for the ST-Link by-id paths.
 
 ## Structure
 

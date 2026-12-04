@@ -60,7 +60,7 @@ static void print_help(void)
 	printf("  t: TX start    r: TX end (RX)\r\n");
 	printf("  T: toggle test mode (seq nums)\r\n");
 	printf("  S: toggle 1kHz sine on speaker\r\n");
-	printf("  ?: test stats  .: radio status\r\n");
+	printf("  ?: test stats and last RX metrics  .: radio status\r\n");
 	printf("  q/a: mic vol   w/s: spkr vol\r\n");
 	printf("  b/B: BW down/up (SF auto-adjusted)\r\n");
 	printf("  f/F: SF down/up (faster/slower)\r\n");

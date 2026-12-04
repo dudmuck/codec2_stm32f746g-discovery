@@ -6,7 +6,8 @@
 # Usage: ./test_radio_link.sh [duration_seconds] [rate]
 #        ./test_radio_link.sh [rate]
 #   duration_seconds: test duration per rate (default: 10)
-#   rate: specific rate to test (6K,8K,12K,16K,24K,32K,48K,64K)
+#   rate: specific rate to test (6K,8K,12K,16K,24K,32K,48K,64K,96K)
+#   TX_DEV and RX_DEV: stable serial paths (swap to reverse direction)
 #         if omitted, tests all rates
 #
 # Examples:
@@ -15,8 +16,8 @@
 #   ./test_radio_link.sh 20        # test all rates, 20s each
 #   ./test_radio_link.sh 20 32K    # test 32K only, 20s
 
-TX_DEV="/dev/ttyACM0"
-RX_DEV="/dev/ttyACM1"
+TX_DEV="${TX_DEV:-/dev/serial/by-id/usb-STMicroelectronics_STM32_STLink_066EFF3837334D4E43111933-if02}"
+RX_DEV="${RX_DEV:-/dev/serial/by-id/usb-STMicroelectronics_STM32_STLink_0672FF545554827867064554-if02}"
 BAUD=115200
 
 # Parse arguments - detect if first arg is rate or duration
@@ -33,7 +34,7 @@ else
     TEST_DURATION=10
     SINGLE_RATE=""
 fi
-LOG_DIR="test_logs"
+LOG_DIR="${LOG_DIR:-test_logs}"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 
 # Opus rates to test: index -> name
@@ -47,7 +48,7 @@ RATES[5]="32K"
 RATES[6]="48K"
 RATES[7]="64K"
 # Note: 64K uses 60ms frames with 2 packets (240+240 bytes)
-# Note: 96K (8) uses 60ms frames with 3 packets - not yet tested
+RATES[8]="96K"  # 60 ms frames in 3 packets
 
 # Reverse lookup: name -> index
 declare -A RATE_IDX
@@ -59,6 +60,7 @@ RATE_IDX["24K"]=4
 RATE_IDX["32K"]=5
 RATE_IDX["48K"]=6
 RATE_IDX["64K"]=7
+RATE_IDX["96K"]=8
 
 # Results tracking
 declare -A RESULTS
@@ -76,21 +78,24 @@ cleanup() {
     # Stop TX on both boards (in case TX is still running)
     echo -n "r" > "$TX_DEV" 2>/dev/null
     echo -n "r" > "$RX_DEV" 2>/dev/null
-    # Kill background processes
-    kill $TX_PID $RX_PID 2>/dev/null
-    # Close file descriptors
-    exec 3>&- 4>&- 2>/dev/null
-    exit
+    stop_capture
 }
 
-trap cleanup EXIT INT TERM
+stop_capture() {
+    if [[ -n "$TX_PID" && -n "$RX_PID" ]]; then
+        kill "$TX_PID" "$RX_PID" 2>/dev/null
+        wait "$TX_PID" "$RX_PID" 2>/dev/null
+        TX_PID=
+        RX_PID=
+    fi
+}
 
 check_devices() {
-    if [ ! -e "$TX_DEV" ]; then
+    if [ ! -c "$TX_DEV" ]; then
         echo -e "${RED}Error: TX device $TX_DEV not found${NC}"
         exit 1
     fi
-    if [ ! -e "$RX_DEV" ]; then
+    if [ ! -c "$RX_DEV" ]; then
         echo -e "${RED}Error: RX device $RX_DEV not found${NC}"
         exit 1
     fi
@@ -135,6 +140,11 @@ run_test() {
     echo "Testing Opus rate: $rate_name (index $rate_idx)"
     echo "========================================"
 
+    cat "$RX_DEV" > "$rx_log" 2>&1 &
+    RX_PID=$!
+    cat "$TX_DEV" > "$tx_log" 2>&1 &
+    TX_PID=$!
+
     # Reset both boards
     reset_board "$TX_DEV" "TX"
     reset_board "$RX_DEV" "RX"
@@ -151,16 +161,6 @@ run_test() {
     send_cmd "$RX_DEV" "T"
     sleep 0.5
 
-    # Start capturing RX output
-    cat "$RX_DEV" > "$rx_log" 2>&1 &
-    RX_PID=$!
-
-    # Start capturing TX output
-    cat "$TX_DEV" > "$tx_log" 2>&1 &
-    TX_PID=$!
-
-    sleep 0.5
-
     # Start TX
     echo "  Starting TX for $TEST_DURATION seconds..."
     send_cmd "$TX_DEV" "t"
@@ -168,20 +168,15 @@ run_test() {
     # Wait for test duration
     sleep $TEST_DURATION
 
-    # Stop TX (send twice with delay to ensure it's received)
     echo "  Stopping TX..."
-    send_cmd "$TX_DEV" "r"
-    sleep 0.5
     send_cmd "$TX_DEV" "r"
     sleep 1
 
-    # Get stats from receiver
-    send_cmd "$RX_DEV" "?"
+    # Query both boards after the TX tail and RX drain.
+    send_cmd "$TX_DEV" "?.K"
+    send_cmd "$RX_DEV" "?.K"
     sleep 0.5
-
-    # Stop capturing
-    kill $TX_PID $RX_PID 2>/dev/null
-    wait $TX_PID $RX_PID 2>/dev/null
+    stop_capture
 
     # Parse results from RX log
     local stats_line=$(grep "Test stats:" "$rx_log" | tail -1)
@@ -189,19 +184,30 @@ run_test() {
     local dropped=$(echo "$stats_line" | grep -oP 'dropped=\K[0-9]+')
     local dup=$(echo "$stats_line" | grep -oP 'dup=\K[0-9]+')
     local gaps=$(echo "$stats_line" | grep -oP 'gaps=\K[0-9]+')
+    local corrupt=$(echo "$stats_line" | grep -oP 'corrupt=\K[0-9]+')
+    local tx_frames=$(sed -n 's/^Test TX frames: \([0-9]*\).*/\1/p' "$tx_log" | tail -1)
+    local rx_metrics=$(grep 'Last RX packet:' "$rx_log" | tail -1 | tr -d '\r')
+    [ -n "$rx_metrics" ] && echo "  $rx_metrics"
+    [ -n "$tx_frames" ] && echo "  TX test frames: $tx_frames"
     # Parse overflow=count/bytes format
     local overflow_count=$(echo "$stats_line" | grep -oP 'overflow=\K[0-9]+')
     local overflow_bytes=$(echo "$stats_line" | grep -oP 'overflow=[0-9]+/\K[0-9]+')
 
     # Default values for missing stats (old firmware compatibility)
+    [ -z "$corrupt" ] && corrupt=0
     [ -z "$gaps" ] && gaps=0
     [ -z "$overflow_count" ] && overflow_count=0
     [ -z "$overflow_bytes" ] && overflow_bytes=0
 
     # Check for errors
-    if [ -z "$frames" ]; then
+    if [[ -z "$frames" || "$frames" == "0" ]]; then
         echo -e "  ${RED}FAIL${NC}: No frames received (check connection)"
         RESULTS[$rate_name]="FAIL: No frames"
+        FAIL_COUNT=$((FAIL_COUNT + 1))
+        return 1
+    elif [[ -n "$tx_frames" && "$frames" != "$tx_frames" ]]; then
+        echo -e "  ${RED}FAIL${NC}: sent=$tx_frames received=$frames dropped=$dropped dup=$dup corrupt=$corrupt gaps=$gaps"
+        RESULTS[$rate_name]="FAIL: sent=$tx_frames received=$frames"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 1
     elif [ "$gaps" != "0" ]; then
@@ -209,9 +215,9 @@ run_test() {
         RESULTS[$rate_name]="FAIL: frames=$frames gaps=$gaps"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 1
-    elif [ "$dropped" != "0" ] || [ "$dup" != "0" ]; then
-        echo -e "  ${RED}FAIL${NC}: frames=$frames dropped=$dropped dup=$dup"
-        RESULTS[$rate_name]="FAIL: frames=$frames dropped=$dropped dup=$dup"
+    elif [ "$dropped" != "0" ] || [ "$dup" != "0" ] || [ "$corrupt" != "0" ]; then
+        echo -e "  ${RED}FAIL${NC}: frames=$frames dropped=$dropped dup=$dup corrupt=$corrupt"
+        RESULTS[$rate_name]="FAIL: frames=$frames dropped=$dropped dup=$dup corrupt=$corrupt"
         FAIL_COUNT=$((FAIL_COUNT + 1))
         return 1
     else
@@ -220,7 +226,7 @@ run_test() {
         if [ "$overflow_count" != "0" ]; then
             overflow_info=" overflow=${overflow_count}pkts/${overflow_bytes}B"
         fi
-        echo -e "  ${GREEN}PASS${NC}: frames=$frames dropped=0 dup=0 gaps=0${overflow_info}"
+        echo -e "  ${GREEN}PASS${NC}: frames=$frames dropped=0 dup=0 corrupt=0 gaps=0${overflow_info}"
         RESULTS[$rate_name]="PASS ($frames frames${overflow_info})"
         PASS_COUNT=$((PASS_COUNT + 1))
         return 0
@@ -235,7 +241,7 @@ print_summary() {
     echo "Duration per rate: ${TEST_DURATION}s"
     echo ""
 
-    for rate_idx in 0 1 2 3 4 5 6 7; do
+    for rate_idx in 0 1 2 3 4 5 6 7 8; do
         local rate_name=${RATES[$rate_idx]}
         local result=${RESULTS[$rate_name]}
         # Only print if this rate was tested
@@ -271,7 +277,7 @@ if [ -n "$SINGLE_RATE" ]; then
     SINGLE_RATE=${SINGLE_RATE^^}
     if [ -z "${RATE_IDX[$SINGLE_RATE]}" ]; then
         echo -e "${RED}Error: Invalid rate '$SINGLE_RATE'${NC}"
-        echo "Valid rates: 6K, 8K, 12K, 16K, 24K, 32K, 48K, 64K"
+        echo "Valid rates: 6K, 8K, 12K, 16K, 24K, 32K, 48K, 64K, 96K"
         exit 1
     fi
     echo "Testing rate: $SINGLE_RATE only"
@@ -279,8 +285,14 @@ fi
 echo ""
 
 check_devices
-setup_serial "$TX_DEV"
-setup_serial "$RX_DEV"
+if [[ "$TX_DEV" -ef "$RX_DEV" ]]; then
+    echo "TX and RX must use distinct serial devices" >&2
+    exit 1
+fi
+setup_serial "$TX_DEV" && setup_serial "$RX_DEV" || exit 1
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 mkdir -p "$LOG_DIR"
 
@@ -290,7 +302,7 @@ if [ -n "$SINGLE_RATE" ]; then
     run_test ${RATE_IDX[$SINGLE_RATE]}
 else
     # Test all rates
-    for rate_idx in 0 1 2 3 4 5 6 7; do
+    for rate_idx in 0 1 2 3 4 5 6 7 8; do
         run_test $rate_idx
     done
 fi

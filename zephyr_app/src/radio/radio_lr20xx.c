@@ -119,9 +119,9 @@ void Radio_txDoneBottom()
         RadioEvents->TxDone_botHalf();
 }
 
-void Radio_rx_done(uint8_t size, float rssi, float snr)
+void Radio_rx_done(uint8_t size, float rssi, float snr, float rssi_signal, bool status_valid)
 {
-    RadioEvents->RxDone(size, rssi, snr);
+    RadioEvents->RxDone(size, rssi, snr, rssi_signal, status_valid);
 }
 
 void Radio_timeout_callback(bool tx)

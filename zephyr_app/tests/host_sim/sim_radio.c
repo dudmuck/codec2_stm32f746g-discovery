@@ -423,7 +423,7 @@ lr20xx_hal_status_t lr20xx_hal_read(const void *context, const uint8_t *cmd, con
 	case 0x011C: data[0] = rx_level >> 8; data[1] = rx_level; break;
 	case 0x011D: data[0] = tx_level >> 8; data[1] = tx_level; break;
 	case 0x0212: data[0] = rx_pkt_len >> 8; data[1] = rx_pkt_len; break;
-	case 0x022A: data[1] = rx_pkt_len; data[2] = 40; data[3] = 60; break;  /* SNR 10 dB, -60 dBm */
+	case 0x022A: data[1] = rx_pkt_len; data[2] = 40; data[3] = 60; data[4] = 60; break;  /* SNR 10 dB, -60 dBm */
 	default: break;
 	}
 	pthread_mutex_unlock(&chip);

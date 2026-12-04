@@ -19,19 +19,8 @@ typedef struct {
      * \brief  Tx Timeout callback prototype.
      */
     void    ( *TxTimeout )( void );
-    /*!
-     * \brief Rx Done callback prototype.
-     *
-     * \param [IN] payload Received buffer pointer
-     * \param [IN] size    Received buffer size
-     * \param [IN] rssi    RSSI value computed while receiving the frame [dBm]
-     * \param [IN] snr     Raw SNR value given by the radio hardware
-     *                     FSK : N/A ( set to 0 )
-     *                     LoRa: SNR value in dB
-     * \param [IN] curTime captured time at RxDone event occurance
-     */
-    //void    ( *RxDone )(uint16_t size, int16_t rssi, int8_t snr);
-    void    ( *RxDone )(uint8_t size, float rssi, float snr);    // read radio.rx_buf for payload, irqAt for timestamp of interrupt
+    /* Payload is in rx_buf. Metrics are in dBm and dB; FSK provides RSSI only. */
+    void (*RxDone)(uint8_t size, float rssi, float snr, float rssi_signal, bool status_valid);
     /*!
      * \brief  Rx Timeout callback prototype.
      */
@@ -84,6 +73,8 @@ typedef struct {
 } lorahal_t;
 
 extern lorahal_t lorahal;
+
+void radio_print_last_rx(void);
 
 void sethal_lr20xx(void);
 void step_bw_lr20xx(bool up);

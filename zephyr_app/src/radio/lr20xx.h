@@ -47,7 +47,7 @@ void LR20xx_setStandby(lr20xx_system_standby_mode_t stby_mode);
 extern void (*LR20xx_dio8_topHalf)(void);
 extern void (*LR20xx_timeout)(bool tx);
 extern void (*LR20xx_txDone)(void);
-extern void (*LR20xx_rxDone)(uint8_t size, float rssi, float snr);
+extern void (*LR20xx_rxDone)(uint8_t size, float rssi, float snr, float rssi_signal, bool status_valid);
 extern void (*LR20xx_chipModeChange)(void);
 extern void (*LR20xx_cadDone)(bool detected);
 extern void (*LR20xx_preambleDetected)(void);

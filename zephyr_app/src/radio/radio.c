@@ -5,6 +5,8 @@
  * All callbacks except radio_irq_callback() run on the radio thread with the
  * radio lock held.
  */
+#include <stdlib.h>
+
 #include "app.h"
 #include "radio.h"
 #include "lr20xx.h"
@@ -19,6 +21,8 @@ volatile unsigned tickAtIrq;
 volatile uint8_t txing;
 volatile float rx_rssi;
 volatile float rx_snr;
+static float rx_rssi_signal;
+static bool rx_status_valid;
 volatile uint32_t txStartAt;
 volatile uint32_t cycleDur;
 
@@ -80,7 +84,7 @@ unsigned radio_rx_done_flush(void)
 	return n;
 }
 
-static void rxDoneCB(uint8_t size, float rssi, float snr)
+static void rxDoneCB(uint8_t size, float rssi, float snr, float rssi_signal, bool status_valid)
 {
 	if (rx_done_count < RX_DONE_QUEUE_LEN) {
 		rx_done_len[(rx_done_head + rx_done_count) % RX_DONE_QUEUE_LEN] = size;
@@ -90,6 +94,8 @@ static void rxDoneCB(uint8_t size, float rssi, float snr)
 	}
 	rx_rssi = rssi;
 	rx_snr = snr;
+	rx_rssi_signal = rssi_signal;
+	rx_status_valid = status_valid;
 	ui_set_rssi_snr(rssi, snr);
 	app_wake();
 }
@@ -192,6 +198,40 @@ static const RadioEvents_t rev = {
 	/* FhssChangeChannel  */NULL,
 	/* CadDone  */          NULL
 };
+
+/* The chip reports half-dBm RSSI and quarter-dB SNR. */
+static void print_rx_metric(const char *label, int hundredths, const char *unit)
+{
+	printf(" %s=%s%d.%02d %s", label, hundredths < 0 ? "-" : "",
+	       abs(hundredths) / 100, abs(hundredths) % 100, unit);
+}
+
+void radio_print_last_rx(void)
+{
+	radio_lock();
+	bool valid = rx_status_valid;
+	int rssi = (int)(rx_rssi * 100.0f);
+#ifndef MODEM_FSK
+	int rssi_signal = (int)(rx_rssi_signal * 100.0f);
+	int snr = (int)(rx_snr * 100.0f);
+#endif
+	radio_unlock();
+
+	if (!valid) {
+		printf("Last RX packet: metrics unavailable\r\n");
+		return;
+	}
+
+	printf("Last RX packet:");
+#ifdef MODEM_FSK
+	print_rx_metric("rssi_avg", rssi, "dBm");
+#else
+	print_rx_metric("rssi_pkt", rssi, "dBm");
+	print_rx_metric("rssi_signal_pkt", rssi_signal, "dBm");
+	print_rx_metric("SNR", snr, "dB");
+#endif
+	printf("\r\n");
+}
 
 void radio_print_status(void)
 {

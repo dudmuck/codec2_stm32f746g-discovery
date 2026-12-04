@@ -3,7 +3,7 @@
  * Tx-done / Rx-done / FIFO / timeout handlers.
  *
  * Forked from lr20xx/lr20xx.c of the FreeRTOS firmware.  The dispatcher is
- * unchanged; the pin setup moved to lr20xx_hal_zephyr.c.  LR20xx_service() is
+ * ported; the pin setup moved to lr20xx_hal_zephyr.c.  LR20xx_service() is
  * only called by the radio thread, with the radio lock held.
  */
 #include <stdio.h>
@@ -23,7 +23,7 @@ lr20xx_system_chip_modes_t LR20xx_chipMode;
 void (*LR20xx_dio8_topHalf)(void);
 void (*LR20xx_timeout)(bool tx);
 void (*LR20xx_txDone)(void);
-void (*LR20xx_rxDone)(uint8_t size, float rssi, float snr);
+void (*LR20xx_rxDone)(uint8_t size, float rssi, float snr, float rssi_signal, bool status_valid);
 void (*LR20xx_chipModeChange)(void);
 void (*LR20xx_cadDone)(bool detected);
 void (*LR20xx_preambleDetected)(void);
@@ -92,18 +92,23 @@ bool LR20xx_service()
                         }
                     }
                     if (LR20xx_rxDone) {
+                        float rssi_signal = 0.0f;
 #ifdef MODEM_FSK
                         lr20xx_radio_fsk_packet_status_t pkt_status = { 0 };
-                        ASSERT_LR20XX_RC( lr20xx_radio_fsk_get_packet_status(NULL, &pkt_status) );
+                        lr20xx_status_t packet_status_rc = lr20xx_radio_fsk_get_packet_status(NULL, &pkt_status);
+                        ASSERT_LR20XX_RC(packet_status_rc);
                         float rssi = pkt_status.rssi_avg_in_dbm - (pkt_status.rssi_avg_half_dbm_count * 0.5f);
                         float snr = 0.0f;  /* FSK doesn't provide SNR */
 #else
                         lr20xx_radio_lora_packet_status_t pkt_status = { 0 };
-                        ASSERT_LR20XX_RC( lr20xx_radio_lora_get_packet_status(NULL, &pkt_status) );
+                        lr20xx_status_t packet_status_rc = lr20xx_radio_lora_get_packet_status(NULL, &pkt_status);
+                        ASSERT_LR20XX_RC(packet_status_rc);
                         float rssi = pkt_status.rssi_pkt_in_dbm - (pkt_status.rssi_pkt_half_dbm_count * 0.5f);
                         float snr = pkt_status.snr_pkt_raw / 4.0f;
+                        rssi_signal = pkt_status.rssi_signal_pkt_in_dbm -
+                                      pkt_status.rssi_signal_pkt_half_dbm_count * 0.5f;
 #endif
-                        LR20xx_rxDone(size, rssi, snr);
+                        LR20xx_rxDone(size, rssi, snr, rssi_signal, packet_status_rc == LR20XX_STATUS_OK);
                     }
                 }
             }
