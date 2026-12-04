@@ -1,0 +1,36 @@
+/*
+ * LR2021 shield on the Arduino header (same wiring as pinDefs.h / pinDefs_lr20xx.h):
+ *
+ *   D13 PI1   SPI2_SCK        D7  PI3   NSS
+ *   D12 PB14  SPI2_MISO       A0  PA0   NRESET
+ *   D11 PB15  SPI2_MOSI       A1  PF10  DIO8 (IRQ)
+ *                             D3  PB4   BUSY
+ */
+
+/ {
+	aliases {
+		lr20xx = &lr2021;
+	};
+};
+
+/* D3 / PB4 is the radio BUSY line; the board file gives it to TIM3_CH1. */
+&timers3 {
+	status = "disabled";
+
+	pwm {
+		status = "disabled";
+	};
+};
+
+&spi2 {
+	cs-gpios = <&gpioi 3 GPIO_ACTIVE_LOW>;
+
+	lr2021: lr2021@0 {
+		compatible = "semtech,lr20xx-raw";
+		reg = <0>;
+		spi-max-frequency = <13500000>;
+		reset-gpios = <&gpioa 0 GPIO_ACTIVE_LOW>;
+		busy-gpios = <&gpiob 4 GPIO_ACTIVE_HIGH>;
+		irq-gpios = <&gpiof 10 GPIO_ACTIVE_HIGH>;
+	};
+};

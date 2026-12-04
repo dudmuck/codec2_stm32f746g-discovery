@@ -1,0 +1,24 @@
+description: |
+  Semtech LR2021 (LR20xx family) transceiver, driven by the application through
+  Semtech's lr20xx_driver.  No Zephyr LoRa driver is bound to this node; it only
+  describes the SPI bus and the control pins.
+
+compatible: "semtech,lr20xx-raw"
+
+include: spi-device.yaml
+
+properties:
+  reset-gpios:
+    type: phandle-array
+    required: true
+    description: NRESET, active low.
+
+  busy-gpios:
+    type: phandle-array
+    required: true
+    description: BUSY, high while the chip cannot accept a command.
+
+  irq-gpios:
+    type: phandle-array
+    required: true
+    description: DIO used as interrupt line (DIO8 in this application), active high.

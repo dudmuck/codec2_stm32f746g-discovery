@@ -1,0 +1,648 @@
+# Plan: adaptive data rate (ADR) for the Opus / Codec2 LoRa transceiver
+
+Written 2026-12-04 as a hand-off. It assumes no knowledge of the session that
+produced it. Read sections 1 to 4 before touching code; sections 5 to 8 are the
+work.
+
+Terms used throughout:
+
+- **over**: one push-to-talk transmission, from key-up to release.
+- **rung**: one step of the rate ladder: a LoRa setting plus a codec setting
+  plus a packet layout.
+- **rendezvous setting**: the one LoRa setting every idle receiver listens on.
+- **announce**: a short packet on the rendezvous setting that starts each over
+  and names the rung the rest of the over uses.
+
+## 1. Goal
+
+Two stations in a half-duplex push-to-talk conversation pick the audio quality
+that the radio link supports at that moment, without operator action:
+
+- strong signal: fast LoRa setting, high-bitrate Opus;
+- weaker signal: slower LoRa setting, lower-bitrate Opus;
+- weakest signal: slowest LoRa settings, Codec2 vocoder.
+
+Done, for the first version, means:
+
+1. With a variable attenuator between two stations, sweeping from strong to
+   weak moves the conversation down the ladder to Codec2 and back up, with
+   audio in every over and no operator action.
+2. A lost over (deep fade, collision) does not leave the two stations on
+   different settings: the next over gets through.
+3. With ADR switched off the firmware behaves and sounds as it does today, and
+   stays on-air compatible with the FreeRTOS firmware at the fixed rates.
+4. The switching thresholds come from measurements on this hardware, and the
+   host simulation covers the scenarios in section 5, phase 4.
+
+Out of scope for the first version: changing rung in the middle of an over,
+nets of more than two stations, FSK.
+
+## 2. Starting state
+
+Repository `~/src/codec2_stm32f746g-discovery`, branch `zephyr-adr`, started
+from `origin/freertos-opus` (cc1e239). Its first commit holds the Zephyr port
+(`zephyr_app/`, this plan included), the `opus` submodule update with the
+matching `Opus_Lib.cmake` change, and Codec2 as a submodule again. Commit the
+ADR work on this branch.
+
+| item | state |
+|---|---|
+| Zephyr port, `zephyr_app/` | Builds clean for LoRa and FSK (460 KB of 1 MB flash, 181 of 256 KB RAM, 46 of 64 KB DTCM, 0.4 of 8 MB SDRAM). The owner has flashed it and reports it running. Audio, the radio link, the touch screen and stack headroom have **not** been checked on hardware by anyone yet. |
+| Opus | Submodule at de57d490 (v1.6.1-120), upstream `main` on 2026-12-04. Fixed point, CBR. |
+| Codec2 | Submodule at `codec2/`, 310777b (1.2.0-108), upstream `main` on 2026-12-04; the only change since 96e8a19 is a README. Not built into anything yet. |
+| Bench hardware | Both Discovery boards have LR2021 shields fitted and show in `pyocd list` (ST-Link 066EFF3837334D4E43111933 and 0672FF545554827867064554). The R&S SMBV is on USB (`0aad:005f`). The attenuator is a Vaunix Lab Brick LDA-802EH (`041f:121b`; 0 to 120 dB in 0.1 dB steps), driven with `/mnt/foo/vaunix_lda/lda.py` (read its README, and set a floor). **No RF cables are connected yet.** |
+| Host simulation, `zephyr_app/tests/host_sim` | Runs the real `stream.c`, `main.c`, radio layer and Semtech driver on Linux against a simulated LR2021; two processes make a link. All nine fixed rates pass with AddressSanitizer and UBSan. The simulated chip encodes assumptions about FIFO interrupt behaviour that have not been compared with the real chip. |
+| ADR experiments, `zephyr_app/tests/adr` | `ladder.c` (which codec fits which LoRa setting) and `opus_switch_test.c` (Opus switching at run time). `./build.sh` builds both. |
+
+`zephyr_app/README.md` describes the port: build, wiring, threads, files.
+
+Build, as it had to be done on this machine (the `west` script and the SDK host
+tools carry stale paths from an old install location, and `ninja` is missing):
+
+    export ZEPHYR_BASE=/run/media/wroberts/data/zephyrproject/zephyr
+    export ZEPHYR_SDK_INSTALL_DIR=/run/media/wroberts/data/zephyr-sdk-0.17.4
+    cd /run/media/wroberts/data/zephyrproject
+    /run/media/wroberts/data/miniconda3/bin/python -m west build -b stm32f746g_disco \
+        -d <build dir off the nearly full data drive> ~/src/codec2_stm32f746g-discovery/zephyr_app \
+        -o=-j16 -- -G"Unix Makefiles" -DDTC=<dtc wrapper>
+
+The `dtc` wrapper runs the SDK's `dtc` through the SDK's own loader:
+`SR=$ZEPHYR_SDK_INSTALL_DIR/sysroots/x86_64-pokysdk-linux; exec $SR/lib/ld-linux-x86-64.so.2 --library-path $SR/lib:$SR/usr/lib $SR/usr/bin/dtc "$@"`.
+Re-running the SDK's `setup.sh` and installing ninja would remove the need for
+all of this.
+
+## 3. What is known
+
+### 3.1 Checked on the host (repeatable with `tests/adr`)
+
+- **Opus changes mode between frames without side information.** One encoder
+  and one decoder, both opened at 48 kHz mono, with bitrate, maximum audio
+  bandwidth and frame duration changed as often as every frame: every packet
+  had the exact CBR size (30, 40, 60, 80, 120, 160, 240 bytes at 40 ms; 480,
+  720 at 60 ms) and there were no decode errors. The decoder was given only
+  the packet bytes. State is 15.3 KB (encoder) + 18.4 KB (decoder) in the host
+  build.
+
+  What this does not show: the input is 3 s of 8 kHz speech interpolated to
+  48 kHz, so it holds no speech above 4 kHz, and the only measure of a clean
+  switch is the largest sample-to-sample step near a switch against the
+  largest anywhere. By that measure a switch in mid-speech is clean, also with
+  noise added above 4 kHz (option `f`). Nobody has listened to a switch
+  between the wideband and fullband modes on real fullband speech.
+
+  With option `r` the test resets encoder and decoder (`OPUS_RESET_STATE`) at
+  every switch: sizes stay exact, nothing fails, and the CBR, complexity and
+  DTX settings survive the reset. A reset in mid-speech makes a click (largest
+  step 16888 against 3641 without it), so a reset belongs only at the start of
+  an over.
+- **Which codec streams at which LoRa setting** (`ladder.c`, using the Semtech
+  driver's own time-on-air function): section 4.1.
+
+### 3.2 From the LR2021 driver headers in this repository
+
+- Packet status after a received LoRa packet gives `snr_pkt_raw` (quarter dB),
+  `rssi_signal_pkt_in_dbm` (signal power with noise removed), `rssi_pkt_in_dbm`
+  (total power) and `detector` (which detector received it).
+- The firmware reads only `rssi_pkt_in_dbm` and `snr_pkt_raw` today, in
+  `LR20xx_service()` in `src/radio/lr20xx.c`, and passes them to `rxDoneCB()` in
+  `src/radio/radio.c`.
+- "Side detectors" let one receiver listen on several spreading factors at
+  once. Limits, from `lr20xx_radio_lora.h`: same bandwidth as the main
+  detector; the main detector must have the lowest SF; all SFs different and
+  within 4 of each other; at 500 kHz and above at most 2 side detectors, and
+  only 1 if the main SF is 10 or more. So a receiver covers at most three
+  neighbouring SFs, never the whole ladder. Nothing in this repository or in the
+  measurement project below has used them.
+
+### 3.3 Existing LoRa measurements
+
+Location: `/mnt/foo/nfs_share_for_pis/lr11xx_module/rssi_calibration/`, with
+analysis in `../ADR_ENGINE_STATE.md`. They belong to a different project (a Linux
+driver for the same chip) and were taken on a Raspberry Pi with an LR2021,
+conducted from the R&S SMBV100A at 915 MHz: CR 4/5, explicit header, CRC on,
+8-symbol preamble, low data rate optimisation off, RX boost off, vendor PRAM
+patch loaded. Level for 1 % packet error:
+
+| setting | level, dBm | payload | axis | file |
+|---|---|---|---|---|
+| SF5 / 1000 kHz | −110.3 | 16 B | true power at chip | `lora_bw1000.csv`, "re-measured direct" |
+| SF6 / 1000 kHz | −113.2 | 16 B | true power | same |
+| SF7 / 1000 kHz | −115.7 | 16 B | true power | same |
+| SF8 / 1000 kHz | −118.6 | 16 B | true power | same |
+| SF7 / 500 kHz | −119.7 | 16 B | true power | same, "BW500 controls" |
+| SF8 / 500 kHz | −122.5 | 16 B | true power | same |
+| SF7 / 500 kHz | −120.5 | 235 B | true power | `lora_smbv_sensitivity.csv` |
+| SF9 / 500 kHz | −125.8 | 235 B | true power | same |
+| SF11 / 500 kHz | −132.5 | 142 B | true power | same |
+| SF10 / 500 kHz | −127.6 | 16 B | chip's `rssi_signal_pkt` | `lora_smbv_bw500_20260805.md` |
+
+Chip-reported SNR at the 1 % point, where it was recorded (all 500 kHz):
+SF7 −8.25 dB, SF9 about −13.1 dB, SF11 −19.3 to −19.5 dB.
+
+The sessions disagree with each other by about 1 dB (for SF7 / 500 kHz the
+235-byte figure is better than the 16-byte one, the opposite of the
+payload-length effect another session measured as 1.35 dB). Treat the table as
+good to ±1 dB and do not read finer structure into it.
+
+**Not measured anywhere:** SF9 to SF12 at 1000 kHz; SF5, SF6 and SF12 at
+500 kHz; anything narrower; chip-reported SNR at the cliff for any 1000 kHz
+setting; long packets at 1000 kHz; anything at all on the Discovery board with
+its shield and this firmware (which loads no PRAM patch).
+
+Findings from those notes that shape this design (not re-verified here):
+
+1. `rssi_pkt_in_dbm` stops falling at the noise floor: it read −113.5 dBm at
+   every level of a 500 kHz waterfall in which packet error went from 0 to
+   100 %. It cannot drive ADR. SNR and `rssi_signal_pkt_in_dbm` keep tracking.
+2. `snr_pkt_raw` saturates at +14.75 dB, reads about 1.25 dB low near +8 dB, and
+   is accurate from 0 dB down.
+3. The error cliff is steep: 0 errors in 130 packets, then 2.5 % errors 0.6 dB
+   lower. Packet loss gives no early warning; margin has to come from SNR.
+4. The LoRa CRC passed corrupt packets at threshold SNR on two separate
+   occasions. Control fields need their own check.
+5. Packet status is only valid after RX_DONE; without it the chip returns stale
+   values with no error.
+6. Signal generator traps: the SMBV level is RMS over the whole ARB file
+   including the idle gap, so the in-burst level differs per file by 5 to 15 dB;
+   a looped file must hold one packet and a gap or the receiver never re-arms;
+   gr-lora_sdr cannot produce SF5 or SF6 frames the LR2021 accepts (they were
+   measured by capturing an LR2021 transmission and replaying it); select the
+   waveform before arming the receiver; upload to `/hdd` on the instrument
+   because `/var/user` is full.
+
+### 3.4 Weak signals between two boards: low transmit power, no shielding
+
+Two boards joined by a cable and attenuators are also joined by radiation from
+one board to the other. The measurement project found
+(`/mnt/foo/nfs_share_for_pis/lr11xx_module/ADR_ENGINE_STATE.md`, sections 10 to
+12 and 16.1; not re-verified here):
+
+- On its two-board bench the radiated path was a fixed loss of about 103 dB in
+  one direction and 114 dB in the other (−81 and −92 dBm received at +22 dBm
+  transmit power with the attenuator at maximum).
+- The radiated path and the cable carry the same transmitter output, so
+  lowering transmit power lowers both alike. Only the cable loss separates
+  them: cable signal over leak, in dB, is the radiated loss minus the cable
+  loss. Near 100 dB of attenuation the leak dominated and the attenuator no
+  longer set the level.
+- So a weak level is reached by lowering transmit power and keeping the
+  attenuation small. The owner has decided the bench is built this way;
+  shielding is not needed.
+
+The settings that take the LR2021 transmitter down are in
+`/mnt/foo/nfs_share_for_pis/hydra_develop/examples/main_examples/mcp_radio/docs/lr2021_low_tx_power_ladder.md`
+(conducted, 915 MHz, SF7 / 125 kHz, one Raspberry Pi board; each row below
+decoded 10 packets of 10). Rows on the low-frequency PA (`pa_sel` 0,
+`pa_hf_duty_cycle` 16):
+
+| row | `pa_lf_mode` | `pa_lf_duty_cycle` | `pa_lf_slices` | `power_half_dbm` | measured, dBm |
+|---|---|---|---|---|---|
+| 1 | 0 | 0 | 0 | −18 | −17.9 |
+| 3 | 3 | 7 | 7 | −30 | −26.9 |
+| 5 | 1 | 0 | 0 | −30 | −33.9 |
+| 6 | 0 | 0 | 0 | −30 | −37.2 |
+| 7 | 3 | 0 | 2 | −30 | −39.4 |
+| 8 | 3 | 0 | 0 | −18 | −77.5 |
+| 9 | 3 | 0 | 0 | +44 | −80.5 |
+
+Only row 1 is a documented setting; the others use an undefined `pa_lf_mode` or
+a power value below the documented range. They repeated to 0.1 dB on that
+board, and the measurement project read row 3 as 2.4 dB stronger on a second
+board. That note warns against its row 4 (level wanders) and against its rows
+on the high-frequency PA (level depends on what is connected to the other RF
+port).
+
+For this ladder a sweep has to cover about −95 dBm (where the SNR reading
+reaches its +14.75 dB ceiling) to about −133 dBm (below the SF12 level of
+about −130 dBm estimated in 4.1):
+
+| transmit setting | cable loss for −95 to −133 dBm | spare under a 103 dB radiated loss |
+|---|---|---|
+| row 8, −77.5 dBm | 17.5 to 55.5 dB | 47 dB or more |
+| row 6, −37.2 dBm | 58 to 96 dB | 7 dB at the weak end: not enough |
+
+Use row 8 or 9 on both stations, with a fixed pad of about 20 dB and a step
+attenuator of 40 dB or more. Keep the cable loss at least 20 dB under the
+radiated loss.
+
+Not known for this hardware, checked in phase 3:
+
+- the radiated loss between two Discovery boards;
+- the level of each row on these LR2021 shields at 917.6 MHz and 1000 kHz;
+- whether in rows 8 and 9, where the PA is almost off, something other than
+  the PA radiates enough to matter. The fixed-loss model above assumes the PA
+  is the source.
+
+The absolute level of a row needs no calibration for ADR work: the receiver's
+own SNR and `rssi_signal_pkt_in_dbm` are the measure.
+
+In the firmware today the PA configuration is written once at radio
+initialisation (low-frequency PA, mode 0, duty 6, slices 7, in
+`src/radio/radio_lr20xx.c`); `set_tx_dbm_lr20xx()` in the same file clamps
+`power_half_dbm` to −19 … +44 and uses a 48 µs ramp (the note used 32 µs);
+`CONFIG_APP_TX_DBM` has the range −9 … 22 and defaults to −5. The Semtech
+driver passes all the fields through unchecked.
+`lr20xx_radio_common_set_pa_cfg()` must be called before
+`lr20xx_radio_common_set_tx_params()`, with the chip in standby.
+
+## 4. Design
+
+Recommended design for the first version. Section 7 lists the choices that are
+the owner's to confirm; the code should keep them easy to change.
+
+### 4.1 Ladder: one bandwidth, SF5 to SF12
+
+1000 kHz, CR 4/5, 8-symbol preamble, explicit header, 3-byte application header
+(4.3), no LoRa CRC. From `tests/adr/build/ladder` built with `-DHDR=3`:
+
+| rung | SF | codec | codec frame | frames per packet | payload | time on air / audio carried | level for 1 % error (3.3, 16 B) |
+|---|---|---|---|---|---|---|---|
+| 0 | 5 | Opus 64 kbit/s fullband | 60 ms, 480 B | half a frame (2 packets per frame) | 243 B | 34 / 60 ms | −110.3 measured |
+| 1 | 6 | Opus 48 kbit/s fullband | 40 ms, 240 B | 1 | 243 B | 28 / 40 ms | −113.2 measured |
+| 2 | 7 | Opus 24 kbit/s wideband | 40 ms, 120 B | 1 | 123 B | 26 / 40 ms | −115.7 measured |
+| 3 | 8 | Opus 16 kbit/s wideband | 40 ms, 80 B | 2 | 163 B | 58 / 80 ms | −118.6 measured |
+| 4 | 9 | Opus 12 kbit/s narrowband | 40 ms, 60 B | 4 | 243 B | 149 / 160 ms | about −121, not measured |
+| 5 | 10 | Opus 6 kbit/s narrowband | 40 ms, 30 B | 4 | 123 B | 149 / 160 ms | about −124, not measured |
+| 6 | 11 | Codec2 3200 | 20 ms, 8 B | 12 | 99 B | 226 / 240 ms | about −127, not measured |
+| 7 | 12 | Codec2 1600 | 40 ms, 8 B | 8 | 67 B | 309 / 320 ms | about −130, not measured |
+
+Why one bandwidth: a rung change is then only an SF change, the chip's SNR
+reading means the same thing on every rung, side detectors remain usable later,
+and the measured half of the ladder is at 1000 kHz. 500 kHz measured about 1 dB
+better at the one codec rate where both exist (Opus 16 kbit/s: −119.7 against
+−118.6 dBm) but cannot carry 48 or 64 kbit/s. A ninth rung at SF12 / 500 kHz
+with Codec2 700C (617 ms on air per 640 ms of audio, an estimated 3 to 5 dB
+further) is a later option.
+
+Things to respect when building the table:
+
+- Keep it as data, with a rung **ID** that goes on the air separate from the
+  rung's **position** in the ladder, so rungs can be added or reordered later
+  without changing what an ID means.
+- Rungs 4 to 7 are on air 93 to 96 % of the time and have about 10 ms to spare
+  per packet. Whether that is enough depends on latencies not yet measured on
+  hardware. If it is not, move that rung down one codec step
+  (`./build.sh -DMARGIN_MS=20` recomputes).
+- The 96 kbit/s mode does not fit once the header is added. It stays as a fixed
+  rate only.
+
+### 4.2 An over: announce, then stream
+
+Idle receivers listen on the rendezvous setting, SF12 / 1000 kHz. An over is:
+
+1. **Announce**: one 3-byte packet (the header of 4.3) on the rendezvous
+   setting, 104 ms on air.
+2. Transmitter and receiver both change to the rung named in it.
+3. **Stream**: packets on that rung exactly as the firmware streams today, each
+   starting with the same header.
+4. The over ends with a packet whose header carries the end flag (4.3). The
+   receiver returns to the rendezvous setting on that flag, or, if that packet
+   is lost, when packets stop arriving (the existing inter-packet timeout).
+
+Why this and not side detectors: the receiver needs no memory of earlier overs,
+so a lost over cannot leave the stations on different settings; it works for
+any number of listeners; and it depends on no chip feature that is still
+untested. The cost is the announce time. On rungs 4 to 7 the transmitter has
+to collect most of a packet (160 to 320 ms of audio) before it can start the
+stream anyway, and the announce fits inside that wait. On rungs 0 to 3 the
+announce and guard outlast the capture of the first frame, so the audio is
+delayed by about 50 to 70 ms more than today.
+
+Two details that are easy to get wrong:
+
+- **Guard time after the announce.** The preamble of a stream packet lasts
+  0.26 ms at SF5 and 1 ms at SF7. The receiver must be listening on the new SF
+  before it starts, so the transmitter has to wait longer than the receiver's
+  reconfiguration takes. Measure that time with the logic analyzer (announce
+  RX_DONE on DIO8 to the end of the set-RX command) and set the guard from it.
+  Start from 10 ms.
+- **Transmit format and receive format are separate state.** A to B and B to A
+  generally use different rungs. Today one set of globals (`ow`, `nsamp`,
+  `_bytes_per_frame`, `frames_per_sec`, `lora_payload_length`, `sf_at_500KHz`,
+  `selected_bitrate`, all set once in `main.c`) describes both.
+
+### 4.3 Header
+
+Three bytes at the start of every packet, announce and stream alike. It comes
+first because the receive FIFO threshold interrupt hands over the start of a
+packet while the rest is still on air, so the receiver knows what it is
+decoding before the first frame.
+
+Required content; the bit layout is the implementer's:
+
+- rung ID of this over (4 bits);
+- requested rung: the rung this station wants the other to use towards it, with
+  one value meaning "no request" (4 bits);
+- packet sequence number, enough to count lost packets and, on rung 0, to tell
+  the first half of a codec frame from the second after a loss;
+- end-of-over flag, announce flag;
+- CRC-8 over the above, seeded with a format version so other formats fail it.
+
+A packet whose header check fails contributes no audio (conceal with the
+codec's loss concealment) but keeps the timing. A valid header naming a
+different rung than the receiver is on ends the over.
+
+**The end flag needs a packet of its own.** A packet's header is on air before
+its last frames are encoded, and when the PTT is released during a packet the
+encoder keeps going until that packet is full (`tx_tail_pending()` in
+`stream.c`). That packet cannot carry the flag. So the transmitter always
+sends one more packet with the flag set: the leftover frames if there are any
+(today's short last packet), otherwise the header alone (104 ms on air on
+rung 7, 52 ms on rung 6, 26 ms on rung 5, less on the faster ones). Today
+`stream_tx_done()` and `ptt_end()` go straight to receive when less than one
+frame is left, and the receiver takes any packet shorter than the configured
+length as the end of the over; both change. The simulation's sweep of the PTT
+release time (`SIM_EXTRA_MS` in `tests/host_sim/run.sh`) has to pass with the
+receiver checking that every over ended on the flag and not on the timeout.
+
+The receive FIFO threshold, which `configure_radio()` in `main.c` sets from the
+frame size once at boot, becomes per rung and has to allow for the header.
+
+### 4.4 Choosing the rung
+
+Receiver-driven, one over behind:
+
+1. While receiving an over, a station records the chip's SNR for every packet,
+   the announce included. The announce is received at SF12, so it gives a
+   reading even when every stream packet of the over is lost on a fast rung;
+   the station can then request the right rung instead of only one step
+   slower. How far an SF12 reading can be trusted for the fast rungs is item 4
+   of section 6.
+2. From those it picks the fastest rung whose required SNR is below a low
+   statistic of the over (minimum or 10th percentile, not the mean) minus a
+   margin. Start with 3 dB.
+3. It sends that as the requested rung in every packet of its own next over.
+4. A station about to transmit uses the last requested rung it received, if it
+   is fresh (start with 30 s).
+
+Rules around that:
+
+- Step down at once; step up only after the margin has held for a whole over.
+- If more than a few percent of an over's packets were lost or failed the
+  header check, request at least one rung slower than the one used, whatever
+  the SNR says.
+- No fresh request, or no reply heard between two of this station's own overs:
+  use the start rung. Default start rung is 7, so the first over of a
+  conversation is Codec2 1600.
+- SNR readings above about +8 dB only mean "strong". That is enough: rung 0
+  needs roughly −2 dB plus margin.
+- Keep the policy a pure function of (SNR samples, loss counts, last request,
+  ages) in its own file, so it is unit-tested on the host and tuned without
+  touching the streaming code.
+
+Required SNR per rung is the one table that must come from measurement
+(section 6). Provisional values to develop against: SF5 −2, SF6 −5, SF7 −7.5,
+SF8 −10, SF9 −13, SF10 −16, SF11 −19, SF12 −21.5 dB. Each is 0.1 to 1.2 dB on
+the cautious side of what the measurements of 3.3 give:
+
+- the chip's own SNR reading at the 1 % point: SF7 −8.25, SF9 −13.1, SF11
+  −19.4 dB. These were taken at 500 kHz; the SNR a spreading factor needs
+  should not depend on bandwidth;
+- the steps in level between SF5, SF6, SF7 and SF8 at 1000 kHz, hung on that
+  SF7 reading: SF5 −2.9, SF6 −5.8, SF8 −11.2 dB.
+
+SF10 and SF12 are interpolated and extrapolated. Nothing here was measured on
+this hardware or at the real packet lengths.
+
+Keep the table in one file that both the policy and the simulation's loss
+model read, so that the measured values replace both at once. The simulation
+then shows how the policy behaves around the thresholds: stepping, holding,
+recovering. It cannot show that the thresholds are right; that is phase 3 and
+the bench of phase 4.
+
+### 4.5 Audio and codecs
+
+- **Audio hardware fixed at 48 kHz.** Today the sample rate and the DMA block
+  size follow the Opus mode chosen at boot (`main()` passes them to
+  `audio_start()`). Use a
+  fixed 20 ms block and make every codec frame a whole number of blocks
+  (Opus 40 and 60 ms, Codec2 20 and 40 ms).
+- **Opus:** one encoder and one decoder at 48 kHz for all rungs, switched with
+  `OPUS_SET_BITRATE`, `OPUS_SET_MAX_BANDWIDTH` and the frame size passed to
+  `opus_encode`. `opus_wrapper` creates a codec per mode at that mode's sample
+  rate; extend it or bypass it. The bitstream does not depend on the encoder's
+  input rate, so the fixed rates stay compatible with the FreeRTOS firmware.
+  Reset the encoder at the start of each transmitted over and the decoder at
+  the start of each received one (`OPUS_RESET_STATE`), then set bitrate and
+  bandwidth. The first version changes rung only between overs, so no stream
+  ever switches mode part-way and the gap in 3.1 does not matter yet. The
+  firmware does no reset today.
+- **Codec2** works at 8 kHz: decimate by 6 before encoding, interpolate by 6
+  after decoding. Build only the modes in the ladder (`CODEC2_MODE_*_EN` in
+  `codec2.h`).
+  - *Sample rate conversion* is in Codec2 already: `fdmdv_48_to_8_short()` and
+    `fdmdv_8_to_48_short()` in `codec2/src/fdmdv.c`, with the filter table
+    `fdmdv_os_filter48` in `os.h`. The input buffer must hold history in front
+    of the pointer passed in: 48 samples at 48 kHz for the first, 8 samples at
+    8 kHz for the second. The functions refill that history themselves at the
+    end of each call, so the buffer is written to. `fdmdv.c` also holds a
+    modem that is not wanted: let the linker drop it, or copy the two
+    functions and the table.
+  - *Codebooks* are C files that Codec2's build generates from text files with
+    a native tool, `generate_codebook` (the command lines are in
+    `codec2/src/CMakeLists.txt`; `gencodebooks.cmake` at the top of the
+    repository did it for the old build). Generate them once on the PC and
+    commit the output with the commands used. That is simpler than building a
+    native tool inside the Zephyr build.
+- Put codecs behind one small interface (frame duration, frame bytes, encode,
+  decode, conceal) so `stream.c` handles a rung, not a codec.
+
+Budgets to watch: the libc heap is 64 KB and already holds both Opus states;
+internal RAM has 75 KB free and the SDRAM is almost empty; the encoder thread
+stack is 32 KB, sized for Opus.
+
+### 4.6 Frames from bad packets
+
+With no LoRa CRC, a packet received below its rung's required SNR decodes to
+noise. The receiver cannot simply judge a packet by its SNR:
+
+- frames are decoded and played while the packet is still arriving
+  (`rx_decode_limit()` and `stream_rx_decode()` in `stream.c`);
+- the chip's SNR for a packet exists only at RX_DONE (`LR20xx_service()` in
+  `radio/lr20xx.c`).
+
+The exception is the last frame of a packet. It is complete only when the
+packet is, and the radio thread reads the last FIFO bytes and the packet
+status in the same pass. On rungs 0 to 2 a packet holds one frame or half of
+one, so there every frame can wait for its own packet's SNR at no cost in
+delay. The decode loop has to wait for the packet's done record before that
+frame; today it decodes as soon as the bytes are in the buffer.
+
+Recommended for the first version, costing no payload and no delay:
+
+1. Header check fails, or the packet does not arrive: conceal its frames
+   (4.3).
+2. Otherwise judge each frame by the newest SNR reading in hand when it is
+   decoded: its own packet's for the last frame of a packet, the previous
+   packet's for the others, the announce's for the first packet of an over.
+   Below the rung's required SNR, taken without margin: conceal.
+
+On rungs 3 to 7 this lets through the first packet of a sudden fade, all but
+its last frame: 40 ms of audio on rung 3, 120 ms on rungs 4 and 5, 220 ms on
+rung 6 and 280 ms on rung 7. Phase 3 measures how often: in test mode the
+content of every frame is known, so count the wrong frames that were played
+and the good frames that were concealed, near each rung's cliff.
+
+If too much gets through, the next step is a CRC-8 after each group of frames
+on the rungs that need it. `ladder` rebuilt with more overhead per packet
+(`./build.sh -DHDR=4` and up) shows the cost: one more byte per packet changes
+no rung; two more turn rung 4 from Opus 12 to 8 kbit/s and stretch rung 7 to
+9 frames (350 ms) per packet; four more also stretch rungs 5 and 6 to 5 and
+13 frames. The format version in the header check (4.3) keeps the two formats
+apart.
+
+Holding each packet until it is complete would let the packet's own SNR, or a
+CRC, cover every frame. It adds most of a packet of delay: about 110 ms on
+rungs 4 and 5, 210 ms on rung 6 and 270 ms on rung 7.
+
+## 5. Phases
+
+Each phase ends with the fixed-rate regression still passing:
+`cd zephyr_app/tests/host_sim && ./build.sh && ./matrix.sh 3 T all_` reports
+PASS for all nine rates.
+
+**Phase 0: prove the base on hardware.** Not ADR, but everything else rests on
+it. Console is the ST-Link virtual COM port at 115200; keys are listed by any
+unknown key. Check: boot banner, rate selection from console and touch screen,
+radio initialisation (the firmware loops printing "radio reset" if the LR2021
+does not answer), audio in both directions, `K` (stack usage of every thread),
+the encode time printed at each unkey. Then two stations: `T` on both for
+numbered test frames, key one with `t` / `r`, read counts with `S`;
+`test_radio_link.sh` at the top of the repository automates this (the two
+serial devices are hard-coded at its top, and it stops at 64K). Put the logic
+analyzer on SCK, MOSI, MISO, NSS, BUSY and DIO8 and compare the FIFO threshold
+interrupts with `tests/host_sim/sim_radio.c`; correct the simulation where it
+differs.
+*Exit:* all nine fixed rates pass between two stations with no dropped or
+duplicated frames, audio is intelligible, no stack above 80 %.
+
+**Phase 1: 48 kHz audio and switchable codecs, radio untouched.** Section 4.5.
+Add a loopback command that runs microphone to encoder to decoder to speaker
+and steps through every ladder codec, printing encode and decode time.
+*Exit:* every ladder codec runs in real time using at most 60 % of its frame
+duration at worst; switching codec between frames is clean by ear; the nine
+fixed rates still pass phase 0's two-station test.
+
+**Phase 2: rung per over, chosen by hand.** Sections 4.1 to 4.3: rung table,
+header, announce, end packet, separate transmit and receive formats, per-rung
+radio and FIFO configuration. Decision 8 of section 7 has to be made first: it
+can change the packet format and the shape of the receive path. The transmitter's rung is set from the console; the
+receiver follows the announce. In the simulation, packets must carry their
+modulation and reach only a receiver that was on the same setting from the
+start of the preamble, and reconfiguration must take time.
+*Exit:* in simulation and between two stations, an idle receiver receives an
+over on any rung without being told; the rung changes from one over to the
+next; a lost announce costs that over only.
+
+**Phase 3: measure, report, do not act.** Record SNR and `rssi_signal_pkt` per
+packet, carry the requested rung in the header, show both ends' view on the
+console and screen. Add a receive-only test mode that counts packets by
+content on a chosen rung and prints SNR statistics, then do section 6. Gate
+frames by SNR as in 4.6 and take its count of wrong frames played and good
+frames concealed.
+
+Also prepare the two-board bench of phase 4 (section 3.4). Add a bench
+transmit-power setting: a console command, and a Kconfig value for the setting
+at boot, that select a row of the table in 3.4 by writing the PA configuration
+and then the power value. Then, with test packets and the receive-only mode:
+
+1. *Level of each row:* join the boards through a known pad of about 20 dB
+   and read `rssi_signal_pkt_in_dbm` at the other station for each row.
+2. *Radiated loss:* at one transmit setting, read the level through a known
+   pad, then with the cable removed and both RF ports terminated in 50 Ω. The
+   radiated loss is the pad plus the difference. Use full power and a pad of
+   about 60 dB, so that the second reading is well above the noise. Both
+   directions.
+3. *Leak check:* ports terminated, transmitter on the chosen row, the other
+   station on rung 7 must receive nothing. Both directions.
+
+*Exit:* required-SNR table measured for all eight rungs on this hardware; a
+transmit row and a range of attenuation fixed for phase 4, with the cable loss
+at least 20 dB under the measured radiated loss and the leak check passed.
+
+**Phase 4: close the loop.** Section 4.4, with a console command to pin the
+rung. Simulation: scripted SNR per direction and a loss curve per SF taken
+from the policy's own table (4.4); scenarios
+static strong, static weak, slow ramp down and up, sudden 15 dB drop,
+asymmetric link, lost announce, lost reply, both stations keying at once.
+Bench: two stations joined by a cable, a fixed pad and a step attenuator, both
+on the low transmit-power row fixed in phase 3, without shielding. Set that
+row at boot, so that a station that resets does not transmit at the default
+power into a low-loss cable. Rows 8 and 9 were about 3 dB apart on the board
+measured, so one station on each gives an asymmetric link of about one rung.
+*Exit:* the four points of section 1.
+
+**Later, if wanted:** side detectors to drop the announce; a listen slot for
+changing rung inside an over; the 500 kHz Codec2 700C rung; nets.
+
+## 6. Measurements still needed
+
+The existing data is enough for phases 0 to 2 and to choose the ladder. The
+signal generator is needed in phase 3, for:
+
+1. **A tie-point on this hardware.** SF8 / 1000 kHz and SF7 / 500 kHz with a
+   16-byte payload, on the Discovery board with its shield and this firmware.
+   The difference from −118.6 and −119.7 dBm is the offset between the two
+   rigs.
+2. **The missing rungs:** SF9, SF10, SF11, SF12 at 1000 kHz.
+3. **Every rung at its real packet length** (67 to 243 bytes), recording the
+   chip's SNR at 0 %, 1 % and 10 % packet error. This is the table of 4.4.
+4. **SNR reading against level** when receiving at SF12 and at SF5, to learn
+   how many rungs away a reading can be trusted. The use of the announce's
+   reading (4.4, 4.6) rests on this.
+
+What ADR needs is the chip's own SNR at the cliff, so absolute level accuracy
+matters only for item 1. A level that is stable and steps in 0.5 dB matters
+for all four.
+
+Method: the tools are in the measurement directory of 3.3 (`smbv.py`,
+`lora_smbv_per.sh`, `lora_smbv_cell.sh`, `gen_lora_wv.py`, `burst_to_wv.py`,
+`wv_upload.py`, `add_wv_gap.py`); read the traps in 3.3 first. Waveforms made by
+capturing this firmware's own test-mode packets and replaying them avoid the
+SF5 / SF6 synthesis problem and match the real packet format. Score by packet
+content, not by CRC. Use at least 200 packets per level and step until the
+error rate passes through 1 % and 10 %.
+
+Logic analyzer: DreamSourceLab U3Pro through
+`~/src/saleae-bitparser-hla/sigrok_hla.py --dslogic` (see
+`sigrok_hla_readme.md` beside it).
+
+## 7. Decisions for the owner
+
+1. **Ladder:** 1000 kHz only, SF5 to SF12 (recommended), or add 500 kHz rungs
+   for Codec2 700C now. Bandwidths below 500 kHz were left out; whether the
+   band rules allow them without hopping is the owner's to confirm if wanted.
+2. **Announce packet** (recommended: about 100 ms per over on fast rungs, no
+   state to lose) or **side detectors** (no delay, two stations only, chip
+   feature untested).
+3. **Start rung** of a new conversation: slowest (recommended) or the last one
+   used if recent.
+4. **Two stations only** in the first version: acceptable?
+5. **Hardware:** two Discovery boards with LR2021 shields and the LDA-802EH
+   attenuator are attached (section 2). Still to confirm: fixed pads and two
+   50 Ω terminations for the two-station bench test, and the RF cabling, which
+   is not connected yet. Shielding is not needed (section 3.4).
+6. **LoRa CRC:** left off as today (recommended; frames are played before the
+   end of the packet, so it cannot protect audio), or on for a loss statistic
+   at 2 bytes per packet.
+7. **Commit** the Zephyr port and Opus update before ADR work starts? Done
+   2026-12-04 on branch `zephyr-adr` (section 2).
+8. **Frames from bad packets** (4.6), needed before phase 2: gate by SNR at no
+   cost in payload or delay (recommended to start with, measured in phase 3),
+   a check byte per group of frames on the slow rungs, or hold each packet
+   until it is complete.
+
+## 8. Risks
+
+| risk | consequence | handled in |
+|---|---|---|
+| The port has faults that only show on hardware | Everything slips | Phase 0 |
+| Real FIFO interrupt behaviour differs from the simulation | Streaming faults the simulation cannot see | Phase 0, logic analyzer |
+| Receiver reconfiguration is slower than the guard time | First packet of every over lost on fast rungs | Phase 2, measured guard |
+| Slow rungs have too little time to spare | Underruns on rungs 4 to 7 | 4.1, recompute with more margin |
+| Opus at 48 kHz costs more CPU for the narrowband rungs than at 8 kHz | Encoder overruns | Phase 1 exit criterion |
+| Codec2 does not fit the heap, the stack or the build | Bottom two rungs late | Phase 1; Opus 6 kbit/s at SF11 or SF12 does not fit on air, so there is no Opus fallback for them |
+| Required SNR differs between the Pi rig and this board | Wrong switching points | Section 6, item 1 |
+| Transmit rows 8 and 9 are off-label and were measured on one other board at 125 kHz | The two-board bench cannot reach the bottom rungs under attenuator control | Phase 3 bench checks. Row 6 or 7 with up to about 83 dB of cable loss still reaches about −120 dBm, enough for rungs 0 to 3 |
+| On rungs 3 to 7 most of the first packet of a sudden fade is played before its SNR is known | A burst of noise, 40 ms on rung 3 up to 280 ms on rung 7 | 4.6: counted in phase 3; check bytes if it is too much |
+| SF5 and SF6 behave differently from SF7 and up | Top rungs unreliable | Already used by today's 64K and 96K rates; confirm in phase 0 |

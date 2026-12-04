@@ -18,12 +18,14 @@ set(CELT_SOURCES
     ${OPUS_SRC}/celt/laplace.c
     ${OPUS_SRC}/celt/mathops.c
     ${OPUS_SRC}/celt/mdct.c
+    ${OPUS_SRC}/celt/mdct_pfa.c
     ${OPUS_SRC}/celt/modes.c
     ${OPUS_SRC}/celt/pitch.c
     ${OPUS_SRC}/celt/celt_lpc.c
     ${OPUS_SRC}/celt/quant_bands.c
     ${OPUS_SRC}/celt/rate.c
     ${OPUS_SRC}/celt/vq.c
+    ${OPUS_SRC}/celt/celt_tx_tables.c
 )
 
 # Core SILK sources (common to fixed and float)
@@ -147,6 +149,7 @@ set(OPUS_SOURCES
     ${OPUS_SRC}/src/opus_projection_encoder.c
     ${OPUS_SRC}/src/opus_projection_decoder.c
     ${OPUS_SRC}/src/mapping_matrix.c
+    ${OPUS_SRC}/src/mapping_matrix_hoa.c
 )
 
 # Opus floating-point analysis (still needed for some features)

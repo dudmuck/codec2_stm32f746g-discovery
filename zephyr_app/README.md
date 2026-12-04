@@ -1,0 +1,82 @@
+# Opus over LoRa transceiver on Zephyr
+
+Zephyr port of `lora_transceiver` (STM32F746G-Discovery + LR2021 shield). The
+FreeRTOS firmware in the rest of this repository is untouched and still builds.
+
+What goes on the air is the same as with the FreeRTOS firmware (917.6 MHz, sync
+word 0x12, CR 4/5, 8-symbol preamble, explicit header, no CRC, constant-size
+Opus frames packed into packets), so the two firmwares interoperate, with one
+exception: a transmission now ends with a *short* packet holding the frames that
+were left over, where the FreeRTOS firmware sent a full-length packet it could
+not fill.
+
+## Build and flash
+
+    west build -b stm32f746g_disco zephyr_app                               # LoRa
+    west build -b stm32f746g_disco zephyr_app -- -DCONFIG_APP_MODEM_FSK=y   # FSK
+    west build -b stm32f746g_disco zephyr_app -- -DOPUS_DIR=$HOME/src/opus  # other Opus tree
+
+Copy `build/zephyr/zephyr.bin` to the `DIS_F746NG` drive, or `west flash`
+(`--runner openocd` if STM32CubeProgrammer is not installed). Console: ST-Link
+virtual COM port, 115200 8N1.
+
+Other options (`Kconfig`): `CONFIG_APP_RF_FREQ_HZ`, `CONFIG_APP_TX_DBM`,
+`CONFIG_APP_OPUS_SPEED_OPTIMIZATIONS`, `CONFIG_APP_CODEC_STACK_SIZE`.
+
+libopus is built from the `opus/` submodule; the file lists are read from the
+`*_sources.mk` files that ship with Opus, so a newer checkout needs no edits
+here.
+
+## Wiring (Arduino header, as before)
+
+| LR2021 | pin       | LR2021 | pin       |
+|--------|-----------|--------|-----------|
+| SCK    | D13 / PI1 | NSS    | D7 / PI3  |
+| MISO   | D12 / PB14| NRESET | A0 / PA0  |
+| MOSI   | D11 / PB15| DIO8   | A1 / PF10 |
+|        |           | BUSY   | D3 / PB4  |
+
+## Use
+
+Pick the Opus rate on the touch screen or send `0`..`8` on the console. PTT is
+the blue button, or `t` / `r` on the console. The single-key console commands
+are those of the FreeRTOS firmware (any other key lists them), so
+`test_radio_link.sh` works unchanged; `K` is new and prints thread stack usage.
+
+## Structure
+
+| file | role |
+|------|------|
+| `src/main.c` | rate selection, radio and FIFO set-up |
+| `src/stream.c` | transmit pipeline (encoder thread), receive pipeline, main loop |
+| `src/console.c` | UART console and command set |
+| `src/ui.c` | LVGL touch screen (own thread) |
+| `src/audio.c`, `src/audio_io.c` | ST BSP audio (WM8994, SAI2, DMA) on Zephyr |
+| `src/radio/lr20xx_hal_zephyr.c` | Semtech HAL on Zephyr SPI/GPIO, DIO8 interrupt, radio thread |
+| `src/radio/radio*.c`, `lr20xx.c` | radio layer, forked from `lr20xx_hal/` and `lr20xx/` |
+
+Threads: radio (priority 1) > main (4: commands, PTT, receive and decode) >
+encoder (5) > UI (9). Everything that talks to the LR2021 holds the radio lock.
+
+Memory: audio DMA buffers are in DTCM (not cached), the LTDC frame buffer and
+the LVGL heap and draw buffer in the SDRAM, the rest in internal RAM.
+
+## Host simulation
+
+`tests/host_sim` runs the application sources unmodified on Linux: Zephyr
+kernel calls are mapped to pthreads, the LR2021 is simulated behind the Semtech
+HAL (FIFOs, threshold/overflow/underflow flags, IRQ line, time on air), and two
+processes joined by pipes make a two-way link. It checks the streaming logic,
+not the hardware drivers.
+
+    cd tests/host_sim
+    ./build.sh                # AddressSanitizer + UBSan
+    ./matrix.sh 3 T all_      # all 9 rates: a talks, b answers, a talks again
+    ./matrix.sh 3 TD dbl_     # same, with both stations keying up at once
+
+See the comments in `run.sh` for the options.
+
+## Adaptive data rate
+
+Not implemented. `ADR_PLAN.md` is the plan; `tests/adr` holds the two host
+experiments it rests on (`./build.sh` there builds them).

@@ -1,0 +1,54 @@
+mainmenu "Opus over LoRa transceiver"
+
+choice APP_MODEM
+	prompt "LR2021 modem"
+	default APP_MODEM_LORA
+
+config APP_MODEM_LORA
+	bool "LoRa"
+
+config APP_MODEM_FSK
+	bool "FSK"
+
+endchoice
+
+config APP_RF_FREQ_HZ
+	int "RF centre frequency [Hz]"
+	default 917600000
+
+config APP_TX_DBM
+	int "Transmit power [dBm]"
+	range -9 22
+	default -5
+	help
+	  The default is the low bench-test power used by the FreeRTOS firmware.
+
+config APP_OPUS_SPEED_OPTIMIZATIONS
+	bool "Build libopus with -O2"
+	help
+	  The rest of the image follows the global Zephyr optimisation level
+	  (-Os by default, the same as the FreeRTOS firmware).
+
+config APP_CODEC_STACK_SIZE
+	int "Stack size of the Opus encoder thread"
+	default 32768
+	help
+	  Opus is built with VAR_ARRAYS, so its work buffers are on the stack
+	  of the calling thread. The decoder runs on the main thread, see
+	  CONFIG_MAIN_STACK_SIZE.
+
+# The STM32 HAL modules have no prompt of their own: they are pulled in here.
+config APP_BSP_AUDIO
+	bool
+	default y
+	select USE_STM32_HAL_SAI
+	select USE_STM32_HAL_SAI_EX
+	select USE_STM32_HAL_DMA
+	select USE_STM32_HAL_DMA_EX
+	select USE_STM32_HAL_GPIO
+	select USE_STM32_HAL_CORTEX
+	help
+	  Audio through the ST board support code (WM8994 codec on SAI2 with
+	  DMA2), which sits on the STM32Cube HAL.
+
+source "Kconfig.zephyr"
