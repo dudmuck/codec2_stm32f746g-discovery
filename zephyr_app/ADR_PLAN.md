@@ -227,11 +227,52 @@ radiated loss.
 
 Not known for this hardware, checked in phase 3:
 
-- the radiated loss between two Discovery boards;
+- the radiated loss between the Discovery boards with a conducted pad reference;
 - the level of each row on these LR2021 shields at 917.6 MHz and 1000 kHz;
 - whether in rows 8 and 9, where the PA is almost off, something other than
   the PA radiates enough to matter. The fixed-loss model above assumes the PA
   is the source.
+
+**Phase 0 terminated-port readings, 2026-12-04.** Both Discovery boards
+with LR2021 shields were terminated in 50 Ω, with no RF cable between them.
+Each rate ran for ten seconds per direction at 917.6 MHz. Loss is
+`22 dBm − rssi_signal_pkt`, using nominal transmit power and no pad
+reference. RSSI and SNR are the last completed packet at each receiver.
+Counts are the TX test frames queued and the RX frames counted. The four
+error counts are sequence drops, duplicates, corrupt frames and streaming
+gaps. A failed run is assigned to the link unless the observed SNR
+is more than 5 dB above the section 4.4 limit for the measured SF. This uses
+the plan's 3 dB starting margin plus 2 dB for the provisional thresholds and
+untested fixed-rate bandwidths. A last-packet reading cannot describe the
+SNR of a missing or corrupted packet.
+
+| Rate | Direction | BW (kHz) / SF | Queued / received | Drop / dup / corrupt / gap | `rssi_pkt` (dBm) | `rssi_signal_pkt` (dBm) | SNR (dB) | Loss (dB) | Result |
+|---|---|---|---|---|---:|---:|---:|---:|---|
+| 6K | A → B | 500 / 9 | 250 / 250 | 0 / 0 / 0 / 0 | -99 | -98 | 9.5 | 120 | Pass |
+| 6K | B → A | 500 / 9 | 250 / 250 | 0 / 0 / 0 / 0 | -109 | -109 | 0.75 | 131 | Pass |
+| 8K | A → B | 500 / 8 | 249 / 249 | 0 / 0 / 0 / 0 | -99 | -98 | 10.5 | 120 | Pass |
+| 8K | B → A | 500 / 8 | 249 / 249 | 0 / 0 / 0 / 0 | -109 | -110 | 1.5 | 132 | Pass |
+| 12K | A → B | 500 / 7 | 250 / 250 | 0 / 0 / 0 / 0 | -99 | -98 | 10 | 120 | Pass |
+| 12K | B → A | 500 / 7 | 250 / 250 | 0 / 0 / 0 / 0 | -109 | -110 | 1 | 132 | Pass |
+| 16K | A → B | 500 / 7 | 249 / 249 | 0 / 0 / 0 / 0 | -99 | -98 | 10 | 120 | Pass |
+| 16K | B → A | 500 / 7 | 249 / 249 | 0 / 0 / 0 / 0 | -109 | -110 | 1 | 132 | Pass |
+| 24K | A → B | 500 / 6 | 250 / 250 | 0 / 0 / 0 / 0 | -99 | -98 | 9.25 | 120 | Pass |
+| 24K | B → A | 500 / 6 | 250 / 250 | 0 / 0 / 0 / 0 | -109 | -109 | 0.5 | 131 | Pass |
+| 32K | A → B | 500 / 5 | 250 / 250 | 0 / 0 / 0 / 0 | -99 | -98 | 8 | 120 | Pass |
+| 32K | B → A | 500 / 5 | 250 / 250 | 0 / 0 / 1 / 0 | -109 | -109 | 1.25 | 131 | Link |
+| 48K | A → B | 812 / 5 | 250 / 250 | 0 / 0 / 0 / 0 | -99 | -98 | 7.25 | 120 | Pass |
+| 48K | B → A | 812 / 5 | 250 / 249 | 1 / 0 / 12 / 0 | -108 | -110 | -1 | 132 | Link |
+| 64K | A → B | 1000 / 5 | 167 / 167 | 0 / 0 / 0 / 0 | -99 | -98 | 7 | 120 | Pass |
+| 64K | B → A | 1000 / 5 | 167 / 107 | 19 / 0 / 22 / 0 | -108 | -111 | -1.75 | 133 | Link |
+| 96K | A → B | 1000 / 5 | 166 / 166 | 0 / 0 / 0 / 0 | -99 | -98 | 7.25 | 120 | Pass |
+| 96K | B → A | 1000 / 5 | 166 / 105 | 5625 / 76 / 4 / 0 | -108 | -110 | -1.5 | 132 | Link |
+
+The nominal estimate was 120 dB A → B and 131–133 dB B → A. A → B
+passed every rate. B → A passed 6K through 24K. The 32K through 96K
+failures were link-limited, with last-packet margins of 3.25, 1, 0.25,
+and 0.5 dB respectively. In the 96K run, corrupt sequence numbers drove
+the drop counter above the number of frames queued, so it cannot estimate
+actual packet loss in that run.
 
 The absolute level of a row needs no calibration for ADR work: the receiver's
 own SNR and `rssi_signal_pkt_in_dbm` are the measure.
@@ -448,8 +489,8 @@ the bench of phase 4.
   decode, conceal) so `stream.c` handles a rung, not a codec.
 
 Budgets to watch: the libc heap is 64 KB and already holds both Opus states;
-internal RAM has 75 KB free and the SDRAM is almost empty; the encoder thread
-stack is 32 KB, sized for Opus.
+internal RAM has about 66 KiB free after Phase 0 and the SDRAM is almost empty.
+The encoder thread stack is 40 KiB.
 
 ### 4.6 Frames from bad packets
 
@@ -525,6 +566,29 @@ a numbered test over. Compare the FIFO threshold interrupts with
 `tests/host_sim/sim_radio.c` and correct the simulation where it differs.
 *Exit:* all nine fixed rates pass between two stations with no dropped or
 duplicated frames, audio is intelligible, no stack above 80 %.
+
+**Phase 0 bench status, 2026-12-04.** Both boards booted, initialized the
+LR2021 and accepted all nine console rate selections. The sanitized host
+matrix passed all nine rates. The numbered radio test passed all rates A → B
+and five rates B → A (measurements in 3.4). The reverse link is too weak to
+meet the nine-rate exit criterion on this setup.
+
+The 64K encoder on board A used 26,272 of 32,768 bytes (80.18 %).
+The encoder stack was increased to 40 KiB. The 64K recheck used 25,592 of
+40,960 bytes (62.48 %) on each board. Every other stack in the ten-second
+sweep was under 80 %. Max encode times across the sweep were 13–30 ms at
+unkey, with 36 ms observed in a 64K stack recheck. Some frame cycles exceeded
+their duration even when frame counts matched. In the console output,
+`overflow` in the test summary counts bytes from the next packet carried
+forward in the receive buffer.
+
+The touch selection, two-way speech listening and FIFO analyzer comparison
+await the owner. Use the terminated radiated setup at +22 dBm for the
+touch and listening check. Restore the default −5 dBm before hooking up
+the analyzer. Capture DIO8 with SCK, MOSI, MISO, NSS and BUSY during a
+numbered over. Include a TX threshold event, and on the receiving board
+include an RX threshold read and RX_DONE if the default-power link delivers
+a packet.
 
 **Phase 1: 48 kHz audio and switchable codecs, radio untouched.** Section 4.5.
 Add a loopback command that runs microphone to encoder to decoder to speaker

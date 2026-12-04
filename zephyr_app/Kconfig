@@ -31,7 +31,7 @@ config APP_OPUS_SPEED_OPTIMIZATIONS
 
 config APP_CODEC_STACK_SIZE
 	int "Stack size of the Opus encoder thread"
-	default 32768
+	default 40960
 	help
 	  Opus is built with VAR_ARRAYS, so its work buffers are on the stack
 	  of the calling thread. The decoder runs on the main thread, see
