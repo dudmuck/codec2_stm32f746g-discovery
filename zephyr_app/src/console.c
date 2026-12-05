@@ -11,8 +11,10 @@
 #include <zephyr/sys/reboot.h>
 
 #include "app.h"
+#include "adr_stream.h"
 #include "audio.h"
 #include "loopback.h"
+#include "radio.h"
 #include "stream.h"
 
 static const struct device *const console_uart = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
@@ -70,6 +72,9 @@ static void print_help(void)
 	printf("  f/F: SF down/up (faster/slower)\r\n");
 	printf("  c/C: Opus complexity down/up\r\n");
 	printf("  K: thread stack usage\r\n");
+#ifdef CONFIG_APP_ADR
+	printf("  A: manual ADR on/off   0..7: TX rung in manual ADR\r\n");
+#endif
 	printf("  R: reset MCU\r\n");
 }
 
@@ -92,6 +97,38 @@ static void run_command(uint8_t c)
 		case 'R':
 			break;
 		default:
+			return;
+		}
+	}
+#endif
+
+#ifdef CONFIG_APP_ADR
+	if (c == 'A') {
+		stream_cmd_toggle_adr();
+		return;
+	}
+	if (adr_enabled()) {
+		if (c >= '0' && c <= '7') {
+			adr_select_rung(c - '0');
+			return;
+		}
+		switch (c) {
+		case '?':
+			adr_print_stats();
+			radio_print_last_rx();
+			return;
+		case 'T':
+			if (adr_idle()) {
+				stream_cmd_toggle_test_mode();
+				adr_reset_stats();
+			}
+			return;
+		case 'r':
+			uart_tx_active = 0;
+			return;
+		case 'b': case 'B': case 'f': case 'F':
+		case 'c': case 'C': case 'S': case 'L':
+		case CMD_PKTLEN_UP: case CMD_PKTLEN_DOWN:
 			return;
 		}
 	}

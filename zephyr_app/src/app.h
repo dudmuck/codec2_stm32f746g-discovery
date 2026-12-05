@@ -46,6 +46,7 @@ extern volatile uint16_t rx_fifo_read_idx;
 extern volatile uint8_t fifo_rx_overflow;
 
 void start_radio(void);
+void radio_configure_fixed_fifo(void);
 /* Queue of received packet lengths (radio lock taken inside) */
 int radio_rx_done_peek(void);        /* oldest unconsumed packet, -1: none */
 void radio_rx_done_pop(void);
@@ -67,6 +68,9 @@ void stream_run(void);               /* main loop, never returns */
 void stream_tx_done(void);           /* radio thread, radio lock held */
 void lora_rx_begin(void);
 void stream_set_ptt_button(bool pressed);
+#ifdef CONFIG_APP_ADR
+void stream_wake_encoder(void);
+#endif
 
 /* ---- console.c ---- */
 /* Commands are single characters, from the UART or posted by the touch UI.

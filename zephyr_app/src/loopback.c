@@ -1,40 +1,19 @@
 /* Local 48 kHz microphone → codec → headphones test. Runs on the main thread. */
 #include <string.h>
 
+#include "adr_codec.h"
 #include "app.h"
 #include "audio_pcm.h"
-#include "codec2.h"
-#include "codec2_fdmdv.h"
 #include "loopback.h"
 
-#define NO_CODEC2 (-1)
 #define PLAYBACK_QUEUE_BLOCKS 8
 #define START_BLOCKS 4
-#define MAX_CODEC2_SAMPLES 320
 #define TRANSITION_SAMPLES (AUDIO_RATE_HZ / 200)
 
-static const struct loopback_profile {
-	const char *name;
-	int opus_mode;
-	int codec2_mode;
-	unsigned frame_ms;
-	unsigned frame_bytes;
-	int complexity;
-} profiles[] = {
-	{ "Opus 64K", OPUS_WRAPPER_MODE_64K, NO_CODEC2, 60, 480, 1 },
-	{ "Opus 48K", OPUS_WRAPPER_MODE_48K, NO_CODEC2, 40, 240, 3 },
-	{ "Opus 24K", OPUS_WRAPPER_MODE_24K, NO_CODEC2, 40, 120, 3 },
-	{ "Opus 16K", OPUS_WRAPPER_MODE_16K, NO_CODEC2, 40, 80,  3 },
-	{ "Opus 12K", OPUS_WRAPPER_MODE_12K, NO_CODEC2, 40, 60,  3 },
-	{ "Opus 6K",  OPUS_WRAPPER_MODE_6K,  NO_CODEC2, 40, 30,  5 },
-	{ "Codec2 3200", 0, CODEC2_MODE_3200, 20, 8, 0 },
-	{ "Codec2 1600", 0, CODEC2_MODE_1600, 40, 8, 0 },
-};
-
 static struct {
-	const struct loopback_profile *profile;
+	const struct adr_rung *profile;
 	struct OPUS_WRAPPER *opus;
-	struct CODEC2 *codec2;
+	struct adr_codec codec;
 	int saved_mode;
 	int saved_frame_ms;
 	int saved_complexity;
@@ -54,14 +33,13 @@ static struct {
 	unsigned discarded_frames;
 } state;
 
-static int16_t input[FDMDV_OS_TAPS_48K + OPUS_WRAPPER_SAMPLES_PER_FRAME_MAX];
+static int16_t input[ADR_INPUT_HISTORY + OPUS_WRAPPER_SAMPLES_PER_FRAME_MAX];
 static int16_t output[OPUS_WRAPPER_SAMPLES_PER_FRAME_MAX];
-static int16_t codec_pcm[FDMDV_OS_TAPS_48_8K + MAX_CODEC2_SAMPLES];
 static int16_t audio_queue[PLAYBACK_QUEUE_BLOCKS][AUDIO_BLOCK_FRAMES];
 static uint8_t packet[OPUS_WRAPPER_MAX_FRAME_BYTES];
 
 struct loopback_report {
-	const struct loopback_profile *profile;
+	const struct adr_rung *profile;
 	unsigned frames;
 	unsigned encode_max_us;
 	unsigned decode_max_us;
@@ -109,31 +87,12 @@ static void print_stats(void)
 	k_msgq_put(&loopback_reports, &report, K_NO_WAIT);
 }
 
-static bool select_profile(const struct loopback_profile *profile)
+static bool select_profile(const struct adr_rung *profile)
 {
-	bool from_codec2 = state.codec2 != NULL;
-
-	if (from_codec2) {
-		codec2_destroy(state.codec2);
-		state.codec2 = NULL;
+	if (!adr_codec_open(&state.codec, state.opus, profile, state.profile == NULL)) {
+		return false;
 	}
-	if (profile->codec2_mode == NO_CODEC2) {
-		if (opus_wrapper_set_profile(state.opus, profile->opus_mode, profile->frame_ms) != 0) {
-			return false;
-		}
-		opus_wrapper_set_complexity(state.opus, profile->complexity);
-		if (state.profile == NULL || from_codec2) {
-			opus_wrapper_reset_encoder(state.opus);
-			opus_wrapper_reset_decoder(state.opus);
-		}
-	} else {
-		state.codec2 = codec2_create(profile->codec2_mode);
-		if (state.codec2 == NULL) {
-			return false;
-		}
-		memset(input, 0, FDMDV_OS_TAPS_48K * sizeof(int16_t));
-		memset(codec_pcm, 0, FDMDV_OS_TAPS_48_8K * sizeof(int16_t));
-	}
+	memset(input, 0, ADR_INPUT_HISTORY * sizeof(int16_t));
 	state.crossfade = state.profile != NULL;
 	state.profile = profile;
 	state.frames = 0;
@@ -154,7 +113,7 @@ bool loopback_start(struct OPUS_WRAPPER *opus)
 	state.saved_mode = opus_wrapper_get_mode(opus);
 	state.saved_frame_ms = opus_wrapper_get_frame_ms(opus);
 	state.saved_complexity = opus_wrapper_get_complexity(opus);
-	if (!select_profile(profiles)) {
+	if (!select_profile(adr_ladder)) {
 		return false;
 	}
 	audio_in_flush();
@@ -170,10 +129,7 @@ bool loopback_active(void)
 void loopback_stop(void)
 {
 	print_stats();
-	if (state.codec2 != NULL) {
-		codec2_destroy(state.codec2);
-		state.codec2 = NULL;
-	}
+	adr_codec_close(&state.codec);
 	opus_wrapper_set_profile(state.opus, state.saved_mode, state.saved_frame_ms);
 	opus_wrapper_set_complexity(state.opus, state.saved_complexity);
 	state.profile = NULL;
@@ -186,32 +142,6 @@ void loopback_next(void)
 	if (loopback_active()) {
 		state.next_pending = true;
 	}
-}
-
-static int encode_frame(int16_t *pcm)
-{
-	if (state.codec2 == NULL) {
-		return opus_wrapper_encode(state.opus, pcm, packet);
-	}
-	int samples = codec2_samples_per_frame(state.codec2);
-	int16_t *narrowband = &codec_pcm[FDMDV_OS_TAPS_48_8K];
-
-	fdmdv_48_to_8_short(narrowband, pcm, samples);
-	codec2_encode(state.codec2, packet, narrowband);
-	return codec2_bytes_per_frame(state.codec2);
-}
-
-static int decode_frame(int bytes)
-{
-	if (state.codec2 == NULL) {
-		return opus_wrapper_decode(state.opus, packet, bytes, output);
-	}
-	int samples = codec2_samples_per_frame(state.codec2);
-	int16_t *narrowband = &codec_pcm[FDMDV_OS_TAPS_48_8K];
-
-	codec2_decode(state.codec2, narrowband, packet);
-	fdmdv_8_to_48_short(output, narrowband, samples);
-	return samples * FDMDV_OS_48;
 }
 
 static void queue_frame(unsigned samples, bool valid)
@@ -270,7 +200,7 @@ void loopback_service(void)
 {
 	bool overrun;
 	const int16_t *in;
-	int16_t *pcm = &input[FDMDV_OS_TAPS_48K];
+	int16_t *pcm = &input[ADR_INPUT_HISTORY];
 	unsigned samples = AUDIO_RATE_HZ * state.profile->frame_ms / 1000;
 
 	service_speaker();
@@ -287,9 +217,10 @@ void loopback_service(void)
 	state.captured = 0;
 
 	uint32_t start = k_cycle_get_32();
-	int bytes = encode_frame(pcm);
+	int bytes = adr_codec_encode(&state.codec, pcm, packet);
 	uint32_t encoded = k_cycle_get_32();
-	int decoded = bytes == (int)state.profile->frame_bytes ? decode_frame(bytes) : -1;
+	int decoded = bytes == (int)state.profile->frame_bytes ?
+		      adr_codec_decode(&state.codec, packet, output) : -1;
 	uint32_t end = k_cycle_get_32();
 
 	state.encode_max_us = MAX(state.encode_max_us, k_cyc_to_us_ceil32(encoded - start));
@@ -303,11 +234,11 @@ void loopback_service(void)
 		print_stats();
 	}
 	if (state.next_pending) {
-		unsigned next = (state.profile - profiles + 1) % ARRAY_SIZE(profiles);
+		unsigned next = (state.profile - adr_ladder + 1) % ADR_RUNG_COUNT;
 
 		state.next_pending = false;
-		if (!select_profile(&profiles[next])) {
-			printf("Loopback profile unavailable: %s\r\n", profiles[next].name);
+		if (!select_profile(&adr_ladder[next])) {
+			printf("Loopback profile unavailable: %s\r\n", adr_ladder[next].name);
 			loopback_stop();
 		}
 	}

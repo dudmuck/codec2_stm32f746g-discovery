@@ -23,6 +23,7 @@
 #include <zephyr/sys/atomic.h>
 
 #include "app.h"
+#include "adr_stream.h"
 #include "audio.h"
 #include "audio_pcm.h"
 #include "loopback.h"
@@ -411,6 +412,12 @@ static void encoder_thread_fn(void *p1, void *p2, void *p3)
 		bool first = true;
 
 		k_sem_take(&tx_session_sem, K_FOREVER);
+#ifdef CONFIG_APP_ADR
+		if (adr_enabled()) {
+			adr_encode_over();
+			continue;
+		}
+#endif
 		k_sem_take(&opus_config_sem, K_FOREVER);
 		if (atomic_get(&tx_session_active) || tx_tail_pending()) {
 			opus_wrapper_reset_encoder(ow);
@@ -1052,6 +1059,43 @@ void stream_cmd_step_pktlen(bool up)
 
 /* ---- main loop ------------------------------------------------------------- */
 
+#ifdef CONFIG_APP_ADR
+void stream_wake_encoder(void)
+{
+	k_sem_give(&tx_session_sem);
+}
+
+void stream_cmd_toggle_adr(void)
+{
+	static unsigned fixed_bw;
+	static uint8_t fixed_sf;
+
+	if (ptt_button || uart_tx_active || !radio_cfg_allowed() ||
+	    (adr_enabled() && !adr_idle())) {
+		printf("Wait for idle before switching radio modes\r\n");
+		return;
+	}
+
+	k_sem_take(&opus_config_sem, K_FOREVER);
+	if (adr_enabled()) {
+		adr_enable(false);
+		radio_lock();
+		lorahal.standby();
+		lorahal.loRaModemConfig(fixed_bw, fixed_sf, 1);
+		radio_configure_fixed_fifo();
+		radio_unlock();
+		lora_rx_begin();
+	} else {
+		fixed_bw = get_bw_khz_lr20xx();
+		fixed_sf = get_sf_lr20xx();
+		currently_decoding = 0;
+		terminate_spkr_at_tick = 0;
+		adr_enable(true);
+	}
+	k_sem_give(&opus_config_sem);
+}
+#endif
+
 #ifdef CONFIG_APP_CODEC_LOOPBACK
 void stream_cmd_loopback_toggle(void)
 {
@@ -1125,6 +1169,12 @@ void stream_run(void)
 #endif
 
 		ptt = ptt_button || uart_tx_active;
+#ifdef CONFIG_APP_ADR
+		if (adr_enabled()) {
+			adr_service(ptt);
+			continue;
+		}
+#endif
 		if (ptt && !ptt_active) {
 			ptt_active = true;
 			ptt_begin();

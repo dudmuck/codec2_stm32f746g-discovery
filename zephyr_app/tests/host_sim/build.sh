@@ -19,13 +19,21 @@ if [ ! -f "$B/opus/libopus.a" ]; then
   cmake --build "$B/opus" -j 8 > "$B/opus-build.log" 2>&1
 fi
 
+# Native Codec2 for the manual ADR stream. Keep the same two speech modes.
+if [ ! -f "$B/codec2/src/libcodec2.a" ]; then
+  cmake -S "$R/codec2" -B "$B/codec2" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+        -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections -DCODEC2_MODE_EN_DEFAULT=0 -DCODEC2_MODE_3200_EN=1 -DCODEC2_MODE_1600_EN=1" \
+        > "$B/codec2-cmake.log" 2>&1
+  cmake --build "$B/codec2" --target codec2 -j 8 > "$B/codec2-build.log" 2>&1
+fi
+
 CF="-std=gnu11 -O1 -g -pthread -Wall -Wno-unused-function $SAN \
- -I$HERE/shim -I$A -I$A/radio -I$R/opus_wrapper -I$R/opus/include -I$D/inc \
+ -I$R/codec2/src -I$B/codec2 -DCONFIG_APP_ADR=1 -I$HERE/shim -I$A -I$A/radio -I$R/opus_wrapper -I$R/opus/include -I$D/inc \
  -DENABLE_LR20XX -DMODEM_LORA -DCONFIG_APP_RF_FREQ_HZ=917600000 -DCONFIG_APP_TX_DBM=-5 \
  -DCONFIG_APP_CODEC_STACK_SIZE=32768 -DCONFIG_MAIN_THREAD_PRIORITY=4"
 O=$B/obj_$OUT; mkdir -p "$O"
 # the application, unmodified
-for f in $A/stream.c $A/console.c $A/sine_table.c $A/radio/radio.c $A/radio/radio_lr20xx.c $A/radio/lr20xx.c \
+for f in $A/adr_codec.c $A/adr_format.c $A/adr_stream.c $A/stream.c $A/console.c $A/sine_table.c $A/radio/radio.c $A/radio/radio_lr20xx.c $A/radio/lr20xx.c \
          $D/src/lr20xx_system.c $D/src/lr20xx_radio_common.c $D/src/lr20xx_radio_fifo.c \
          $D/src/lr20xx_workarounds.c $D/src/lr20xx_regmem.c $D/src/lr20xx_radio_lora.c \
          $HERE/sim_kernel.c $HERE/sim_radio.c $HERE/sim_audio.c $HERE/sim_main.c; do
@@ -33,5 +41,5 @@ for f in $A/stream.c $A/console.c $A/sine_table.c $A/radio/radio.c $A/radio/radi
 done
 gcc $CF -Dmain=app_main -c "$A/main.c" -o "$O/main.o"
 gcc $CF -include stdio.h -c "$R/opus_wrapper/opus_wrapper.c" -o "$O/opus_wrapper.o"
-gcc $CF "$O"/*.o "$B/opus/libopus.a" -lm -o "$B/$OUT"
+gcc $CF "$O"/*.o "$B/opus/libopus.a" "$B/codec2/src/libcodec2.a" -Wl,--gc-sections -lm -o "$B/$OUT"
 echo "built $B/$OUT"

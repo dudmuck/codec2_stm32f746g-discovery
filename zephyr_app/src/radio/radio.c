@@ -8,6 +8,7 @@
 #include <stdlib.h>
 
 #include "app.h"
+#include "adr_stream.h"
 #include "radio.h"
 #include "lr20xx.h"
 #include "lr20xx_board.h"
@@ -35,6 +36,12 @@ static void radio_irq_callback(void)
 static void txDoneCB(void)
 {
 	txing = 0;
+#ifdef CONFIG_APP_ADR
+	if (adr_enabled()) {
+		adr_tx_done();
+		return;
+	}
+#endif
 	ui_set_tx_duration((int)(tickAtIrq - txStartAt), (unsigned)cycleDur);
 	/* Starts the next packet, or goes back to receive once the PTT is released */
 	stream_tx_done();
@@ -147,6 +154,11 @@ static void fifoRxCB(lr20xx_radio_fifo_flag_t rx_fifo_flags)
 		uint16_t fifo_level;
 		uint16_t max_read = (streaming_cfg.packets_per_frame > 1) ?
 				    LR20XX_BUF_SIZE : (lora_payload_length * 2);
+#ifdef CONFIG_APP_ADR
+		if (adr_enabled()) {
+			max_read = LR20XX_BUF_SIZE;
+		}
+#endif
 
 		/* Check if software buffer is full - if so, clear hardware FIFO to prevent overflow.
 		 * This loses data but maintains buffer consistency. The decode loop will handle
@@ -154,6 +166,12 @@ static void fifoRxCB(lr20xx_radio_fifo_flag_t rx_fifo_flags)
 		if (rx_fifo_read_idx >= max_read) {
 			lr20xx_radio_fifo_clear_rx(NULL);
 			fifo_sw_full_count++;
+#ifdef CONFIG_APP_ADR
+			if (adr_enabled()) {
+				fifo_rx_overflow = 1;
+				app_wake();
+			}
+#endif
 			return;  /* Buffer full - decoder severely behind */
 		}
 
@@ -238,6 +256,33 @@ void radio_print_status(void)
 	lorahal.printOpMode();
 	printf("%uKHz SF%u ", get_bw_khz_lr20xx(), get_sf_lr20xx());
 	printf("%luHz\r\n", (unsigned long)get_freq_hz_lr20xx());
+}
+
+/* Caller holds the radio lock. */
+void radio_configure_fixed_fifo(void)
+{
+	uint16_t rx_threshold, tx_threshold;
+
+	if (streaming_cfg.packets_per_frame > 1) {
+		rx_threshold = lora_payload_length;
+		tx_threshold = 64;
+	} else {
+		rx_threshold = _bytes_per_frame;
+		tx_threshold = _bytes_per_frame;
+		if (rx_threshold > 200) {
+			rx_threshold = 200;     /* leave headroom below 256 */
+		}
+		if (tx_threshold > 200) {
+			tx_threshold = 200;
+		}
+	}
+	lr20xx_radio_fifo_cfg_irq(NULL,
+		LR20XX_RADIO_FIFO_FLAG_THRESHOLD_HIGH | LR20XX_RADIO_FIFO_FLAG_OVERFLOW,
+		LR20XX_RADIO_FIFO_FLAG_THRESHOLD_LOW | LR20XX_RADIO_FIFO_FLAG_UNDERFLOW,
+		rx_threshold,   /* rx_fifo_high_threshold */
+		tx_threshold,   /* tx_fifo_low_threshold */
+		0,              /* rx_fifo_low_threshold */
+		0);             /* tx_fifo_high_threshold */
 }
 
 void start_radio(void)

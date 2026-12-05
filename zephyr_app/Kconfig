@@ -41,6 +41,11 @@ config APP_CODEC_LOOPBACK
 	bool "Enable the local Opus and Codec2 loopback"
 	default y
 
+config APP_ADR
+	bool "Enable manually selected ADR overs"
+	depends on APP_MODEM_LORA
+	default y
+
 config APP_CODEC_STACK_SIZE
 	int "Stack size of the Opus encoder thread"
 	default 40960

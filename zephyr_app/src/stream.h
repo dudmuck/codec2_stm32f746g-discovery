@@ -11,6 +11,9 @@ void stream_cmd_toggle_sine(void);
 void stream_cmd_step_bw(bool up);
 void stream_cmd_step_sf(bool slower);
 void stream_cmd_step_pktlen(bool up);
+#ifdef CONFIG_APP_ADR
+void stream_cmd_toggle_adr(void);
+#endif
 
 #ifdef CONFIG_APP_CODEC_LOOPBACK
 void stream_cmd_loopback_toggle(void);

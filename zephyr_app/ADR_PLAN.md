@@ -369,35 +369,26 @@ first because the receive FIFO threshold interrupt hands over the start of a
 packet while the rest is still on air, so the receiver knows what it is
 decoding before the first frame.
 
-Required content; the bit layout is the implementer's:
-
-- rung ID of this over (4 bits);
-- requested rung: the rung this station wants the other to use towards it, with
-  one value meaning "no request" (4 bits);
-- packet sequence number, enough to count lost packets and, on rung 0, to tell
-  the first half of a codec frame from the second after a loss;
-- end-of-over flag, announce flag;
-- CRC-8 over the above, seeded with a format version so other formats fail it.
+| Byte | Layout |
+|------|--------|
+| 0 | Rung ID in bits 7–4, requested rung in bits 3–0. Manual mode sends `0xf` for no request. |
+| 1 | Announce in bit 7, end in bit 6, sequence number modulo 64 in bits 5–0. Announce has sequence zero. Stream sequencing starts at zero. On rung 0, even and odd sequence numbers identify the first and second halves of a frame. |
+| 2 | CRC-8 over bytes 0 and 1, polynomial `0x07`, initial value `0xa1` for format version 1, processed MSB first without a final XOR. |
 
 A packet whose header check fails contributes no audio (conceal with the
 codec's loss concealment) but keeps the timing. A valid header naming a
 different rung than the receiver is on ends the over.
 
-**The end flag needs a packet of its own.** A packet's header is on air before
-its last frames are encoded, and when the PTT is released during a packet the
-encoder keeps going until that packet is full (`tx_tail_pending()` in
-`stream.c`). That packet cannot carry the flag. So the transmitter always
-sends one more packet with the flag set: the leftover frames if there are any
-(today's short last packet), otherwise the header alone (104 ms on air on
-rung 7, 52 ms on rung 6, 26 ms on rung 5, less on the faster ones). Today
-`stream_tx_done()` and `ptt_end()` go straight to receive when less than one
-frame is left, and the receiver takes any packet shorter than the configured
-length as the end of the over; both change. The simulation's sweep of the PTT
-release time (`SIM_EXTRA_MS` in `tests/host_sim/run.sh`) has to pass with the
-receiver checking that every over ended on the flag and not on the timeout.
+**The end flag always has a packet of its own.** The transmitter completes the
+current packet and sends an end packet with any remaining whole frames. With
+no frames left, the end packet carries just the header (104 ms on air at rung
+7, 52 ms at rung 6, 26 ms at rung 5). The ADR simulation sweeps the PTT release
+time and checks for the end flag. It also drops the end packet to check that
+the receiver returns to rendezvous on timeout.
 
-The receive FIFO threshold, which `configure_radio()` in `main.c` sets from the
-frame size once at boot, becomes per rung and has to allow for the header.
+The receive FIFO interrupt threshold includes the header and is configured for
+each rung. The transmitter buffers each data packet before keying, and the
+receiver processes complete frames as they become available in the FIFO.
 
 ### 4.4 Choosing the rung
 
@@ -772,8 +763,7 @@ duration. The fixed-rate tests are recorded above.
 | Codec2 1600 | 175 | 6.55 | 6.87 | 13.40 | 33.5% |
 
 Phase 1 met its measured timing, listening and fixed-rate test criteria
-with the intermittent 96K fragment-loss behavior noted above. Phase 2
-has not started.
+with the intermittent 96K fragment-loss behavior noted above.
 
 **Phase 2: rung per over, chosen by hand.** Sections 4.1 to 4.3: rung table,
 header, announce, end packet, separate transmit and receive formats, per-rung
@@ -788,6 +778,28 @@ start of the preamble, and reconfiguration must take time.
 *Exit:* in simulation and between two stations, an idle receiver receives an
 over on any rung without being told; the rung changes from one over to the
 next; a lost announce costs that over only.
+
+**Phase 2 bench results, 2026-12-05.** With antennas on both boards at −5 dBm,
+the two stations exchanged 16 numbered-frame overs on all eight rungs
+without resetting. A sent 282 frames and B sent 284. Each receiver counted
+all frames sent by the other board, eight announces and eight end flags,
+with zero timeouts, concealments, bad frames, bad headers, FIFO overflows
+or microphone overruns. In a separate run, B joined after A's rung 0
+announcement and received zero frames from that over. B then received
+all 32 frames and the end flag from A's next over on rung 2 without a reset.
+
+On the rung 0 capture, B took 1.06 ms from announce RX_DONE on DIO8 to
+BUSY falling after SetRx. A issued the first data SetTx 22.32 ms after its
+announce TX_DONE on DIO8, with B ready 19.22 ms before that command. Keep
+the configured guard at 10 ms. The 125 MS/s trace is in
+`/tmp/adr-phase2-guard.VuPxOY/decoded.txt`.
+
+The host ADR matrix passed 18 scenarios, including the eight rung exchanges,
+lost announce and end packets, missing data, bad headers, and PTT release
+timing on split-frame and packed-frame rungs. The host fixed-rate matrix
+passed all nine rates. On the boards, fixed 16K passed 75 frames in each
+direction. The host voice run exercised Opus 64K and both Codec2 profiles.
+The FSK build completed.
 
 **Phase 3: measure, report, do not act.** Record SNR and `rssi_signal_pkt` per
 packet, carry the requested rung in the header, show both ends' view on the

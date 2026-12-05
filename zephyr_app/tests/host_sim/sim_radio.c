@@ -14,6 +14,7 @@
 #include <zephyr/kernel.h>
 
 #include "app.h"
+#include "adr_format.h"
 #include "lr20xx.h"
 #include "lr20xx_board.h"
 #include "lr20xx_hal.h"
@@ -43,6 +44,9 @@ static unsigned tx_gen;
 static int tx_pending;
 static unsigned rx_pkt_len, rx_cur_len;
 static int rx_receiving;
+static uint64_t rx_ready_at;
+static const char *adr_fault;
+static bool injected;
 static int level_irq;           /* SIM_LEVEL_IRQ=1: threshold flags are level, not edge */
 static const char *air_out_path, *air_in_path;
 static int air_fd = -1;         /* to the other node */
@@ -60,6 +64,7 @@ void sim_radio_setup(const char *out_path, const char *in_path)
 	air_out_path = out_path;
 	air_in_path = in_path;
 	level_irq = getenv("SIM_LEVEL_IRQ") != NULL;
+	adr_fault = getenv("SIM_DROP_ADR");
 }
 
 /* ---- IRQ line (chip mutex held) ---- */
@@ -141,11 +146,11 @@ static void tx_pop(uint8_t *b)
 
 /* ---- the air ---- */
 
-static void air_send(uint8_t type, uint8_t val)
+static void air_send(uint8_t type, uint8_t val, uint8_t modulation)
 {
-	uint8_t m[2] = { type, val };
+	uint8_t m[3] = { type, val, modulation };
 
-	if (air_fd >= 0 && write(air_fd, m, 2) != 2) {
+	if (air_fd >= 0 && write(air_fd, m, sizeof(m)) != sizeof(m)) {
 		air_fd = -1;
 	}
 }
@@ -164,6 +169,34 @@ static unsigned bw_hz(void)
 	}
 }
 
+/* Selected once from the bytes already queued at SetTx. Drop or corrupt one
+ * packet of the named kind, without changing the transmitter's timeline. */
+static bool inject_adr_fault(unsigned len, bool *corrupt)
+{
+	uint8_t wire_header[ADR_HEADER_BYTES];
+	struct adr_header header;
+
+	if (adr_fault == NULL || injected || len < ADR_HEADER_BYTES || tx_level < ADR_HEADER_BYTES) {
+		return false;
+	}
+	for (unsigned i = 0; i < ADR_HEADER_BYTES; i++) {
+		wire_header[i] = txf[(tx_head + i) % sizeof(txf)];
+	}
+	if (!adr_header_decode(&header, wire_header)) {
+		return false;
+	}
+	if (!header.announce && !header.end && strcmp(adr_fault, "header") == 0) {
+		*corrupt = true;
+		injected = true;
+	} else if ((header.announce && strcmp(adr_fault, "announce") == 0) ||
+		   (header.end && strcmp(adr_fault, "end") == 0) ||
+		   (!header.announce && !header.end && strcmp(adr_fault, "stream") == 0)) {
+		injected = true;
+		return true;
+	}
+	return false;
+}
+
 static void *chip_tx_thread(void *arg)
 {
 	(void)arg;
@@ -172,7 +205,8 @@ static void *chip_tx_thread(void *arg)
 	for (;;) {
 		unsigned gen, len;
 		uint64_t t0, toa_us, hdr_us;
-		bool aborted = false;
+		bool aborted = false, corrupt = false, drop;
+		uint8_t modulation;
 
 		pthread_mutex_lock(&chip);
 		while (!tx_pending) {
@@ -181,6 +215,8 @@ static void *chip_tx_thread(void *arg)
 		tx_pending = 0;
 		gen = tx_gen;
 		len = pkt.pld_len_in_bytes;
+		modulation = (mod.sf << 4) | mod.bw;
+		drop = inject_adr_fault(len, &corrupt);
 		toa_us = (uint64_t)lr20xx_radio_lora_get_time_on_air_in_ms(&pkt, &mod) * 1000u;
 		/* preamble + sync (4.25 symbols) + header block (8 symbols) */
 		hdr_us = (uint64_t)((pkt.preamble_len_in_symb + 12.25) * (1u << mod.sf) * 1e6 / bw_hz());
@@ -190,7 +226,9 @@ static void *chip_tx_thread(void *arg)
 		pthread_mutex_unlock(&chip);
 
 		t0 = sim_now_us();
-		air_send('S', len);
+		if (!drop) {
+			air_send('S', len, modulation);
+		}
 		sim_air_packets++;
 		for (unsigned i = 0; i < len && !aborted; i++) {
 			uint8_t b;
@@ -204,7 +242,9 @@ static void *chip_tx_thread(void *arg)
 			}
 			pthread_mutex_unlock(&chip);
 			if (!aborted) {
-				air_send('B', b);
+				if (!drop) {
+					air_send('B', b ^ ((corrupt && i == ADR_HEADER_BYTES - 1) ? 1 : 0), 0);
+				}
 				sim_air_bytes++;
 			}
 		}
@@ -221,9 +261,11 @@ static void *chip_tx_thread(void *arg)
 		}
 		if (aborted) {
 			sim_tx_aborts++;
-			air_send('A', 0);
-		} else {
-			air_send('E', 0);
+			if (!drop) {
+				air_send('A', 0, 0);
+			}
+		} else if (!drop) {
+			air_send('E', 0, 0);
 		}
 	}
 	return NULL;
@@ -231,19 +273,21 @@ static void *chip_tx_thread(void *arg)
 
 static void *chip_rx_thread(void *arg)
 {
-	uint8_t m[2];
+	uint8_t m[3];
 	int fd;
 
 	(void)arg;
 	fd = open(air_in_path, O_RDONLY);
 
-	while (read(fd, m, 2) == 2) {
+	while (read(fd, m, sizeof(m)) == sizeof(m)) {
 		pthread_mutex_lock(&chip);
 		switch (m[0]) {
 		case 'S':
 			/* The LR2021 rejects an explicit header above the nonzero
 			 * payload limit left in its shared TX/RX packet settings. */
-			if (mode == LR20XX_SYSTEM_CHIP_MODE_RX &&
+			rx_receiving = 0;
+			if (mode == LR20XX_SYSTEM_CHIP_MODE_RX && sim_now_us() >= rx_ready_at &&
+			    m[2] == ((mod.sf << 4) | mod.bw) &&
 			    (pkt.pld_len_in_bytes == 0 || m[1] <= pkt.pld_len_in_bytes)) {
 				rx_receiving = 1;
 				rx_cur_len = m[1];
@@ -375,7 +419,10 @@ lr20xx_hal_status_t lr20xx_hal_write(const void *context, const uint8_t *cmd, co
 		mode = LR20XX_SYSTEM_CHIP_MODE_STBY_RC;
 		rx_receiving = 0;
 		break;
-	case 0x020C: mode = LR20XX_SYSTEM_CHIP_MODE_RX; break;
+	case 0x020C:
+		mode = LR20XX_SYSTEM_CHIP_MODE_RX;
+		rx_ready_at = sim_now_us() + 500; /* reconfiguration and RX startup */
+		break;
 	case 0x020D:
 		mode = LR20XX_SYSTEM_CHIP_MODE_TX;
 		tx_gen++;

@@ -94,7 +94,16 @@ not the hardware drivers.
 
 See the comments in `run.sh` for the options.
 
-## Adaptive data rate
+## Manual ADR
 
-Not implemented. `ADR_PLAN.md` is the plan; `tests/adr` holds the two host
-experiments it rests on (`./build.sh` there builds them).
+The firmware boots in fixed-rate mode. After selecting a rate, press `A`
+on both LoRa consoles to enter manual ADR. The idle radio listens on
+SF12 / 1000 kHz. Press `0` through `7` to choose the next transmitted rung,
+then use the blue button or `t` and `r` to transmit. The other board follows
+the announce and returns to rendezvous at the end of the over. `?` prints
+ADR counters, and `A` returns an idle station to its fixed rate.
+
+`tests/host_sim/adr_matrix.py` checks the manual-rung exchanges, PTT release
+timing, and recovery from lost announces, data packets, bad headers, and end
+packets. Run `./build.sh` from that directory before running the matrix.
+See [ADR_PLAN.md](ADR_PLAN.md) for the wire format and later phases.

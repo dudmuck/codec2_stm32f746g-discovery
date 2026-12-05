@@ -82,6 +82,12 @@ target_link_libraries(app PRIVATE opus lr20xx_driver bsp_audio)
 
 if(CONFIG_APP_CODEC_LOOPBACK)
   target_sources(app PRIVATE src/loopback.c)
+endif()
+if(CONFIG_APP_ADR)
+  target_sources(app PRIVATE src/adr_stream.c)
+endif()
+if(CONFIG_APP_CODEC_LOOPBACK OR CONFIG_APP_ADR)
+  target_sources(app PRIVATE src/adr_format.c src/adr_codec.c)
   include(cmake/codec2.cmake)
 endif()
 

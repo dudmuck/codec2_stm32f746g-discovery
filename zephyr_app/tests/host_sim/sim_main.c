@@ -60,8 +60,13 @@ static void *script(void *arg)
 
 	(void)arg;
 	usleep(300000);
-	app_post_cmd('0' + rate);
+	bool manual_adr = strchr(flags, 'A') != NULL;
+	app_post_cmd(manual_adr ? '3' : '0' + rate);
 	usleep(1500000);
+	if (manual_adr) {
+		app_post_cmd('A');
+		app_post_cmd('0' + (is_a ? rate : (rate + 1) % 8));
+	}
 	if (strchr(flags, 'T')) {
 		app_post_cmd('T');
 	}
@@ -70,6 +75,10 @@ static void *script(void *arg)
 	if (is_a) {
 		at(0.3); ptt(1);
 		at(0.3 + d); ptt(0);
+		at(2 * d + 3.2);
+		if (manual_adr) {
+			app_post_cmd('0' + (rate + 2) % 8);
+		}
 		at(2 * d + 3.3); ptt(1);
 		at(3 * d + 3.3); ptt(0);
 	} else {

@@ -159,33 +159,7 @@ static void configure_radio(void)
 		       opus_wrapper_get_complexity(ow));
 	}
 
-	/* FIFO interrupts: TX asks for more data below tx_threshold, RX hands
-	 * data over above rx_threshold (a frame at a time, so that decoding can
-	 * start before the packet is complete). */
-	{
-		uint16_t rx_threshold, tx_threshold;
-
-		if (streaming_cfg.packets_per_frame > 1) {
-			rx_threshold = lora_payload_length;
-			tx_threshold = 64;
-		} else {
-			rx_threshold = _bytes_per_frame;
-			tx_threshold = _bytes_per_frame;
-			if (rx_threshold > 200) {
-				rx_threshold = 200;     /* leave headroom below 256 */
-			}
-			if (tx_threshold > 200) {
-				tx_threshold = 200;
-			}
-		}
-		lr20xx_radio_fifo_cfg_irq(NULL,
-			LR20XX_RADIO_FIFO_FLAG_THRESHOLD_HIGH | LR20XX_RADIO_FIFO_FLAG_OVERFLOW,
-			LR20XX_RADIO_FIFO_FLAG_THRESHOLD_LOW | LR20XX_RADIO_FIFO_FLAG_UNDERFLOW,
-			rx_threshold,   /* rx_fifo_high_threshold */
-			tx_threshold,   /* tx_fifo_low_threshold */
-			0,              /* rx_fifo_low_threshold */
-			0);             /* tx_fifo_high_threshold */
-	}
+	radio_configure_fixed_fifo();
 
 	radio_unlock();
 }

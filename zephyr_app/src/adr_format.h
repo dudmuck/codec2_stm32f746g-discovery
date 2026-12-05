@@ -1,0 +1,42 @@
+#ifndef ADR_FORMAT_H
+#define ADR_FORMAT_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#define ADR_HEADER_BYTES 3
+#define ADR_RUNG_COUNT 8
+#define ADR_SEQ_MASK 63
+#define ADR_REQUEST_NONE 15
+#define ADR_NO_CODEC2 (-1)
+#define ADR_BW_KHZ 1000
+#define ADR_RENDEZVOUS_SF 12
+#define ADR_GUARD_MS 10
+
+struct adr_rung {
+	const char *name;
+	uint8_t id;
+	uint8_t sf;
+	uint8_t frame_ms;
+	uint16_t frame_bytes;
+	uint8_t frames_per_packet; /* zero means two half-frame packets */
+	int opus_mode;
+	int codec2_mode;
+	int complexity;
+};
+
+struct adr_header {
+	uint8_t rung_id;
+	uint8_t request;
+	uint8_t seq;
+	bool announce;
+	bool end;
+};
+
+extern const struct adr_rung adr_ladder[ADR_RUNG_COUNT];
+const struct adr_rung *adr_rung_from_id(uint8_t id);
+unsigned adr_packet_bytes(const struct adr_rung *rung);
+void adr_header_encode(uint8_t *out, const struct adr_header *header);
+bool adr_header_decode(struct adr_header *header, const uint8_t *in);
+
+#endif
