@@ -422,10 +422,10 @@ Rules around that:
   ages) in its own file, so it is unit-tested on the host and tuned without
   touching the streaming code.
 
-Required SNR per rung is the one table that must come from measurement
-(section 6). Provisional values to develop against: SF5 −2, SF6 −5, SF7 −7.5,
-SF8 −10, SF9 −13, SF10 −16, SF11 −19, SF12 −21.5 dB. Each is 0.1 to 1.2 dB on
-the cautious side of what the measurements of 3.3 give:
+The firmware uses the Phase 3 cabled SNR table in section 5. The original
+provisional thresholds were SF5 −2, SF6 −5, SF7 −7.5, SF8 −10, SF9 −13,
+SF10 −16, SF11 −19, SF12 −21.5 dB. They came from the earlier measurements
+in section 3.3:
 
 - the chip's own SNR reading at the 1 % point: SF7 −8.25, SF9 −13.1, SF11
   −19.4 dB. These were taken at 500 kHz; the SNR a spreading factor needs
@@ -433,8 +433,7 @@ the cautious side of what the measurements of 3.3 give:
 - the steps in level between SF5, SF6, SF7 and SF8 at 1000 kHz, hung on that
   SF7 reading: SF5 −2.9, SF6 −5.8, SF8 −11.2 dB.
 
-SF10 and SF12 are interpolated and extrapolated. Nothing here was measured on
-this hardware or at the real packet lengths.
+The original SF10 and SF12 thresholds were interpolated and extrapolated.
 
 Keep the table in one file that both the policy and the simulation's loss
 model read, so that the measured values replace both at once. The simulation
@@ -831,7 +830,7 @@ at least 20 dB under the measured radiated loss and the leak check passed.
 SNR and signal RSSI with the packet length. The gate uses the packet's reading
 for its final frame and the previous reading for earlier frames, starting
 with the announce. Both halves of a split frame must pass. The gate uses the
-provisional thresholds from section 4.4 without margin. The advertised
+measured thresholds without margin. The advertised
 request uses the over's minimum SNR with 3 dB margin and requests at least
 one rung slower if losses exceed 3% or the announce was the only valid
 packet. The TX rung remains the operator's selection.
@@ -844,7 +843,6 @@ corrupt frames passed or intact frames concealed. On rung 3 one corrupt
 early frame passed and two intact frames were concealed. These checks use
 strong reception on the boards and a synthetic fade on the host.
 
-The conducted sensitivity sweep and terminated-port leak checks remain open.
 The bench owner requires default
 −5 dBm or lower when an RF cable is connected. Establish the pad reference at
 the allowed power and record the terminated level only if it is above the
@@ -875,6 +873,52 @@ readings through nominal 80 dB of attenuation. Row 8 uses a −9 dBm power
 field with the low-power PA configuration and reached the same received
 level in both directions. The measured sensitivity sweep uses that row.
 Row 9 uses a +22 dBm power field and remains unverified.
+
+**Cabled sensitivity and SNR thresholds, 2026-12-05.** A transmitted and B
+scored unique numbered packets on each rung with the full ADR packet length
+and PA row 8. Each full cell used 200 packets at 917.6 MHz. PER includes
+missing packets and received packets with wrong content. SNR is the median
+chip reading for correctly scored packets. Each observed cell below shows
+LDA attenuation in dB / observed PER in percent / median SNR in dB.
+The fixed 20 dB pad is additional to the LDA setting.
+
+| Rung | Highest attenuation with zero errors | Cell nearest 1% | Cell below 10% | Cell above 10% | 1% threshold used (dB) | 10% fit (dB) |
+|-----:|----------------------------------------:|----------------:|---------------:|---------------:|-----------------------:|-------------:|
+| 0 | 8.0 / 0 / −1.5 | 8.5 / 1 / −1.75 | 9.5 / 7 / −2.5 | 10.0 / 32.5 / −2.75 | −1.75 | −2.53 |
+| 1 | 11.0 / 0 / −4 | 11.5 / 0.5 / −4 | 12.5 / 6.5 / −5 | 13.0 / 21.5 / −5.5 | −4 | −5.12 |
+| 2 | 13.5 / 0 / −6.5 | 14.0 / 1 / −6.75 | 15.5 / 5 / −7.75 | 16.0 / 23.5 / −8.5 | −7 | −7.95 |
+| 3 | 17.5 / 0 / −10 | 18.0 / 1 / −10.25 | 18.5 / 8 / −10.75 | 19.0 / 29 / −11.25 | −10.25 | −10.80 |
+| 4 | 20.0 / 0 / −12.75 | 20.2 / 0.5 / −13 | 20.5 / 2.5 / −13.25 | 21.0 / 14.5 / −13.75 | −13 | −13.56 |
+| 5 | 23.0 / 0 / −15.5 | 23.5 / 1.5 / −16 | 24.0 / 7.5 / −16.5 | 24.5 / 36 / −17.25 | −15.75 | −16.57 |
+| 6 | 25.5 / 0 / −18.5 | 26.5 / 1 / −19.25 | 26.5 / 1 / −19.25 | 27.0 / 15 / −19.75 | −19.25 | −19.57 |
+| 7 | 28.0 / 0 / −20.75 | 29.0 / 1.5 / −21.5 | 29.0 / 1.5 / −21.5 | 29.5 / 10.5 / −22.25 | −21.25 | −22.21 |
+
+The fit averages adjacent levels where observed PER drops as attenuation
+increases, then interpolates between the two curve points around the
+target. The firmware rounds the 1% fit toward stronger SNR to the nearest
+quarter dB. The 10% fit indicates where the measured cells bracket that
+error rate. The decimal places describe the interpolation. The [bench
+CSV](docs/adr_phase3_cabled_per.csv) has the individual cells and scouting
+bursts. The candidate operating range is 0–32 dB on the LDA plus the fixed
+20 dB pad, pending the terminated-port reference and leak check.
+
+**Audio gate at the cabled cliff.** One five-second numbered-frame over on
+each rung used the full measurement cell nearest 10% PER. The measured
+1% thresholds were active. No corrupt frames passed the gate in these
+steady-level overs. Of the 1,083 frames sent, 24 passed the gate, 983
+arrived intact and were gated, and 76 had corrupt or missing content.
+The receiver saw the announce and end packet on all eight overs.
+
+| Rung | LDA (dB) | Frames sent | Frames passed | Wrong frames passed | Intact frames gated |
+|-----:|---------:|------------:|--------------:|-------------------:|-------------------:|
+| 0 | 9.5 | 83 | 0 | 0 | 50 |
+| 1 | 12.5 | 125 | 0 | 0 | 108 |
+| 2 | 15.5 | 125 | 0 | 0 | 120 |
+| 3 | 18.5 | 125 | 10 | 0 | 112 |
+| 4 | 21 | 125 | 1 | 0 | 123 |
+| 5 | 24 | 125 | 1 | 0 | 117 |
+| 6 | 27 | 250 | 12 | 0 | 230 |
+| 7 | 29.5 | 125 | 0 | 0 | 123 |
 
 **Phase 4: close the loop.** Section 4.4, with a console command to pin the
 rung. Simulation: scripted SNR per direction and a loss curve per SF taken
