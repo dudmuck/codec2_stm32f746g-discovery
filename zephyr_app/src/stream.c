@@ -726,6 +726,8 @@ static uint16_t rx_decode_limit(void)
  * packets keep arriving (faster than real time) while it runs. */
 static void stream_rx_decode(void)
 {
+	bool multi = multi_packet_mode();
+
 	for (;;) {
 		uint32_t gen;
 		uint16_t avail, limit, idx;
@@ -775,48 +777,26 @@ static void stream_rx_decode(void)
 			memset(decBuf, 0, nsamp * sizeof(int16_t));
 		}
 		last_decoded_frame = decBuf;
-		put_spkr(decBuf);
 
 		radio_lock();
 		if (gen == rx_generation) {
-			rx_decode_idx = idx + _bytes_per_frame;
+			uint16_t decoded = idx + _bytes_per_frame;
+
+			if (multi) {
+				/* Reclaim the decoded frame before waiting for playback.
+				 * More packets can arrive throughout that wait. */
+				uint16_t remaining = rx_fifo_read_idx - decoded;
+
+				memmove(LR20xx_rx_buf, &LR20xx_rx_buf[decoded], remaining);
+				rx_fifo_read_idx = remaining;
+				rx_decode_idx = 0;
+				rx_generation++;
+			} else {
+				rx_decode_idx = decoded;
+			}
 		}
 		radio_unlock();
-	}
-}
-
-/* Rx done in multi-packet mode (64K, 96K): keep accumulating packets until a
- * whole Opus frame is there, then drop what has been decoded. */
-static void rx_done_multi(void)
-{
-	if (rx_fifo_read_idx >= _bytes_per_frame) {
-		uint16_t decoded;
-		uint16_t remaining;
-
-		stream_rx_decode();
-
-		/* Move any remaining data to beginning of buffer */
-		radio_lock();
-		decoded = rx_decode_idx;
-		remaining = rx_fifo_read_idx - decoded;
-		if (remaining > 0 && decoded > 0) {
-			memmove(LR20xx_rx_buf, &LR20xx_rx_buf[decoded], remaining);
-		}
-		/* Clear stale data beyond remaining to prevent garbage decodes */
-		if (remaining < _bytes_per_frame) {
-			memset(&LR20xx_rx_buf[remaining], 0, _bytes_per_frame - remaining);
-		}
-		rx_fifo_read_idx = remaining;
-		rx_decode_idx = 0;
-		rx_generation++;
-		radio_unlock();
-
-		if (currently_decoding) {
-			arm_terminate_timer();
-		}
-	} else {
-		/* Still accumulating packets - allow time for the rest of the frame */
-		arm_terminate_timer();
+		put_spkr(decBuf);
 	}
 }
 
@@ -942,7 +922,8 @@ static void stream_rx_service(void)
 	}
 
 	if (multi && radio_rx_done_flush() > 0) {
-		rx_done_multi();
+		stream_rx_decode();
+		arm_terminate_timer();
 	}
 
 	/* No packet for inter_pkt_timeout: the transmission ended on a

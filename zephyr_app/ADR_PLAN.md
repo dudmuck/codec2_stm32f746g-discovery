@@ -647,13 +647,54 @@ frame. The last-packet SNR for each failing run was at least +10 dB.
 
 In a separate 96K A → B capture, A transmitted 147 packets, B completed
 146 receptions. Packet 26 was missing. All 146 received payloads matched
-their corresponding TX payloads byte for byte on SPI. The receiver grouped the subsequent
-packets at the wrong frame boundaries. The missing packet did not produce
-RX_DONE. A later interrupt reported a LoRa header error. The capture does
-not establish why the fragment was missed. An experimental extra 1 ms
-between fragments did not prevent the 96K failure and was removed. Phase 0
-remains open on 64K and 96K. Repeat those rates with the analyzer probes off
-and the same antenna setup to check whether the reception loss persists.
+their corresponding TX payloads byte for byte on SPI. The receiver grouped
+the subsequent packets at the wrong frame boundaries. The missing packet
+did not produce RX_DONE. A later interrupt reported a LoRa header error.
+The capture does not establish why the fragment was missed. An experimental
+extra 1 ms between fragments did not prevent the 96K failure and was removed.
+
+**Ten-second 64K and 96K serial rerun.** The analyzer stayed connected and
+the antenna setup and −5 dBm setting were unchanged. At 64K, A → B counted
+44 of 166 frames and B → A counted 61 of 167, both at +11.00 dB last-packet
+SNR. Both receivers reported corruption starting at byte 96 of frame 5.
+At 96K, A → B counted 161 of 166 with sequence and corruption errors
+(+11.75 dB), while B → A received all 166 without errors (+11.50 dB).
+Counts include some misaligned frames. The sequence-derived drop counts
+cannot estimate RF packet loss once the receiver has lost alignment.
+
+A separate 64K capture showed the receiver report RX_DONE with 240 bytes
+ready, read only 96 bytes, then clear the hardware FIFO. The software RX
+buffer had reached its 1536-byte capacity. In multi-packet mode, the old
+decoder retained decoded bytes until an entire playback-paced decode pass
+returned. It now compacts the RX buffer after each decoded frame, before
+waiting for playback, so the radio thread can reuse the consumed space.
+
+After this change, the same ten-second serial test delivered 166/166 A → B
+and 167/167 B → A at both 64K and 96K. All four runs reported zero sequence
+drops, duplicates, corrupt frames and gaps. The RX buffer high-water marks
+were 480 bytes at 64K and 720 bytes at 96K on both boards. The simulator
+again passed all nine rates. Loss of an entire fragment can still upset
+frame alignment in these fixed-rate modes.
+
+**Phase 0 exit on the antenna setup.** The final three-second sweep at
+−5 dBm with the analyzer attached passed all nine rates in both directions,
+with zero drops, duplicates, corruption and gaps. Across the final sweep
+and the ten-second repeats, the highest observed stack usage was 64.14 %
+(A's 64K encoder). The earlier 16K listening and touch checks passed and
+the FIFO comparison is recorded above. The original terminated-port
+measurements remain in 3.4. Phase 1 awaits the owner's go-ahead.
+
+| Rate | A → B queued / RX | A → B RSSI / signal / SNR | B → A queued / RX | B → A RSSI / signal / SNR | Result |
+|---|---|---|---|---|---|
+| 6K | 75 / 75 | -35.00 / -33.00 / 13.75 | 74 / 74 | -36.00 / -33.00 / 13.75 | Pass |
+| 8K | 75 / 75 | -35.00 / -34.00 / 16.50 | 74 / 74 | -36.00 / -34.00 / 16.00 | Pass |
+| 12K | 75 / 75 | -35.00 / -33.00 / 15.00 | 74 / 74 | -36.00 / -34.00 / 15.25 | Pass |
+| 16K | 74 / 74 | -36.00 / -33.00 / 15.25 | 74 / 74 | -36.00 / -34.00 / 15.00 | Pass |
+| 24K | 74 / 74 | -35.00 / -34.00 / 13.50 | 75 / 75 | -36.00 / -34.00 / 13.00 | Pass |
+| 32K | 74 / 74 | -35.00 / -34.00 / 10.75 | 74 / 74 | -35.00 / -34.00 / 10.75 | Pass |
+| 48K | 74 / 74 | -35.00 / -34.00 / 11.50 | 74 / 74 | -35.00 / -34.00 / 11.25 | Pass |
+| 64K | 50 / 50 | -35.00 / -34.00 / 10.50 | 49 / 49 | -36.00 / -34.00 / 11.00 | Pass |
+| 96K | 50 / 50 | -36.00 / -34.00 / 10.00 | 50 / 50 | -36.00 / -34.00 / 10.00 | Pass |
 
 **Phase 1: 48 kHz audio and switchable codecs, radio untouched.** Section 4.5.
 Add a loopback command that runs microphone to encoder to decoder to speaker
