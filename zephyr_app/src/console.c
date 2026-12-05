@@ -12,6 +12,7 @@
 
 #include "app.h"
 #include "audio.h"
+#include "loopback.h"
 #include "stream.h"
 
 static const struct device *const console_uart = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
@@ -60,6 +61,9 @@ static void print_help(void)
 	printf("  t: TX start    r: TX end (RX)\r\n");
 	printf("  T: toggle test mode (seq nums)\r\n");
 	printf("  S: toggle 1kHz sine on speaker\r\n");
+#ifdef CONFIG_APP_CODEC_LOOPBACK
+	printf("  L: local codec loopback on/off   n: next loopback codec\r\n");
+#endif
 	printf("  ?: test stats and last RX metrics  .: radio status\r\n");
 	printf("  q/a: mic vol   w/s: spkr vol\r\n");
 	printf("  b/B: BW down/up (SF auto-adjusted)\r\n");
@@ -74,6 +78,24 @@ static void run_command(uint8_t c)
 	if (c < 0x80) {
 		printf("rxchar '%c'\r\n", c);
 	}
+
+#ifdef CONFIG_APP_CODEC_LOOPBACK
+	if (loopback_active()) {
+		switch (c) {
+		case 'L':
+		case 'n':
+		case 'q':
+		case 'a':
+		case 'w':
+		case 's':
+		case 'K':
+		case 'R':
+			break;
+		default:
+			return;
+		}
+	}
+#endif
 
 	switch (c) {
 	case 'q':
@@ -129,6 +151,14 @@ static void run_command(uint8_t c)
 	case 'S':
 		stream_cmd_toggle_sine();
 		break;
+#ifdef CONFIG_APP_CODEC_LOOPBACK
+	case 'L':
+		stream_cmd_loopback_toggle();
+		break;
+	case 'n':
+		loopback_next();
+		break;
+#endif
 	case '?':
 		stream_cmd_print_stats();
 		break;

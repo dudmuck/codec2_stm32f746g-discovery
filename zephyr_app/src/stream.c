@@ -24,6 +24,8 @@
 
 #include "app.h"
 #include "audio.h"
+#include "audio_pcm.h"
+#include "loopback.h"
 #include "lr20xx.h"
 #include "lr20xx_board.h"
 #include "lr20xx_radio_fifo.h"
@@ -43,11 +45,11 @@ volatile uint16_t rx_decode_idx;      /* bytes of LR20xx_rx_buf already decoded 
 
 static K_SEM_DEFINE(main_wake, 0, 1);
 static K_SEM_DEFINE(tx_session_sem, 0, 1);
+static K_SEM_DEFINE(opus_config_sem, 1, 1);
 static atomic_t tx_session_active;    /* PTT is down: encoder thread runs */
 static volatile bool ptt_button;
 static volatile uint32_t rx_generation;  /* bumped whenever the receive buffer restarts */
 
-static unsigned navgs_;               /* audio samples per codec sample (1: same rate) */
 
 /* transmit statistics */
 static uint32_t enc_time_max;         /* longest Opus encode, ms */
@@ -392,32 +394,6 @@ static void ptt_end(void)
 	radio_unlock();
 }
 
-/* Interleaved stereo microphone block -> mono codec input */
-static void downmix(const int16_t *in, int16_t *mono)
-{
-	for (unsigned x = 0; x < nsamp; x++) {
-		int sum = 0;
-
-		for (unsigned i = 0; i < navgs_; i++) {
-			if (micRightEn && micLeftEn) {
-				int v = *in++;
-
-				v += *in++;
-				sum += (v / 2);
-			} else if (micRightEn) {
-				sum += *in++;
-				in++;
-			} else if (micLeftEn) {
-				in++;
-				sum += *in++;
-			} else {
-				in += 2;
-			}
-		}
-		mono[x] = sum / (int)navgs_;
-	}
-}
-
 static void encoder_thread_fn(void *p1, void *p2, void *p3)
 {
 	static int16_t mono[OPUS_WRAPPER_SAMPLES_PER_FRAME_MAX];
@@ -431,9 +407,15 @@ static void encoder_thread_fn(void *p1, void *p2, void *p3)
 
 	for (;;) {
 		uint32_t last_frame_tick = 0;
+		unsigned captured = 0;
 		bool first = true;
 
 		k_sem_take(&tx_session_sem, K_FOREVER);
+		k_sem_take(&opus_config_sem, K_FOREVER);
+		if (atomic_get(&tx_session_active) || tx_tail_pending()) {
+			opus_wrapper_reset_encoder(ow);
+		}
+		k_sem_give(&opus_config_sem);
 
 		while (atomic_get(&tx_session_active) || tx_tail_pending()) {
 			bool overrun = false;
@@ -452,11 +434,22 @@ static void encoder_thread_fn(void *p1, void *p2, void *p3)
 				mic_overrun_count++;
 			}
 
-			downmix(in, mono);
+			audio_downmix_block(&mono[captured], in, micRightEn, micLeftEn);
+			captured += AUDIO_BLOCK_FRAMES;
+			if (captured < nsamp) {
+				continue;
+			}
+			captured = 0;
 
+			k_sem_take(&opus_config_sem, K_FOREVER);
+			if (!atomic_get(&tx_session_active) && !tx_tail_pending()) {
+				k_sem_give(&opus_config_sem);
+				break;
+			}
 			t0 = app_ticks();
 			enc_len = opus_wrapper_encode(ow, mono, frame);
 			now = app_ticks();
+			k_sem_give(&opus_config_sem);
 			dt = now - t0;
 			if (dt > enc_time_max) {
 				enc_time_max = dt;
@@ -537,46 +530,19 @@ static uint8_t get_pn9_byte(unsigned *lfsr)
 	return ret;
 }
 
-/* Fill one speaker block from a decoded mono frame */
+/* Fill one 20 ms speaker block. */
 static void fill_audio_buffer(int16_t *out, const int16_t *frame)
 {
-	unsigned x;
-
-	/* Sine playback mode: 1 kHz reference tone, whatever was decoded */
 	if (sine_playback_mode) {
-		for (x = 0; x < nsamp * navgs_; x++) {
+		for (unsigned i = 0; i < AUDIO_BLOCK_FRAMES; i++) {
 			int16_t sample = (int16_t)(sine_table[sine_play_idx] - 0x8000);
 
-			sample /= 4;
-			*out++ = sample;        /* left */
-			*out++ = sample;        /* right */
+			*out++ = sample / 4;
+			*out++ = sample / 4;
 			sine_play_idx = (sine_play_idx + sine_step) % SINE_TABLE_LENGTH;
 		}
-		return;
-	}
-
-	if (frame == NULL) {
-		return;
-	}
-
-	if (navgs_ == 1) {
-		for (x = 0; x < nsamp; x++) {
-			*out++ = frame[x];
-			*out++ = frame[x];
-		}
-	} else {
-		/* Codec rate below the audio rate: linear interpolation */
-		for (x = 0; x < nsamp; x++) {
-			int y0 = frame[x];
-			int dy = (x < nsamp - 1) ? (frame[x + 1] - y0) : 0;
-
-			for (unsigned i = 0; i < navgs_; i++) {
-				int16_t y = (int16_t)(y0 + (dy * (int)i) / (int)navgs_);
-
-				*out++ = y;
-				*out++ = y;
-			}
-		}
+	} else if (frame != NULL) {
+		audio_play_mono_block(out, frame);
 	}
 }
 
@@ -637,17 +603,19 @@ static void end_rx_tone(void)
  * playing a block, which is what paces the decoder to real time. */
 static void put_spkr(const int16_t *frame)
 {
-	int16_t *out = audio_out_wait(K_MSEC(500));
+	for (unsigned offset = 0; offset < nsamp; offset += AUDIO_BLOCK_FRAMES) {
+		int16_t *out = audio_out_wait(K_MSEC(500));
 
-	if (out == NULL) {
-		return;         /* audio is not running */
+		if (out == NULL) {
+			return;         /* audio is not running */
+		}
+		if (out == audio_out_buffer()) {
+			put_spkr_half_count++;
+		} else {
+			put_spkr_full_count++;
+		}
+		fill_audio_buffer(out, &frame[offset]);
 	}
-	if (out == audio_out_buffer()) {
-		put_spkr_half_count++;
-	} else {
-		put_spkr_full_count++;
-	}
-	fill_audio_buffer(out, frame);
 
 	fdb ^= 1;
 
@@ -680,7 +648,10 @@ static void service_audio_output(void)
 		} else {
 			put_spkr_full_count++;
 		}
-		fill_audio_buffer(out, last_decoded_frame);
+		const int16_t *last_block = last_decoded_frame == NULL ? NULL :
+			&last_decoded_frame[nsamp - AUDIO_BLOCK_FRAMES];
+
+		fill_audio_buffer(out, last_block);
 	}
 }
 
@@ -754,6 +725,7 @@ static void stream_rx_decode(void)
 		}
 
 		if (currently_decoding == 0) {
+			opus_wrapper_reset_decoder(ow);
 			fdb = 0;
 			memset(from_decoderA, 0, sizeof(from_decoderA));
 			memset(from_decoderB, 0, sizeof(from_decoderB));
@@ -1080,15 +1052,42 @@ void stream_cmd_step_pktlen(bool up)
 
 /* ---- main loop ------------------------------------------------------------- */
 
+#ifdef CONFIG_APP_CODEC_LOOPBACK
+void stream_cmd_loopback_toggle(void)
+{
+	if (loopback_active()) {
+		if (ptt_button) {
+			printf("Release PTT before leaving loopback\r\n");
+			return;
+		}
+		loopback_stop();
+		uart_tx_active = 0;
+		lora_rx_begin();
+		return;
+	}
+	if (ptt_button || uart_tx_active || !radio_cfg_allowed()) {
+		printf("Release PTT before starting loopback\r\n");
+		return;
+	}
+
+	/* The encoder may have just finished an over. Wait for any last encode
+	 * before reusing its Opus state for local loopback. */
+	k_sem_take(&opus_config_sem, K_FOREVER);
+	if (loopback_start(ow)) {
+		radio_lock();
+		lorahal.standby();
+		rx_buffer_reset();
+		radio_unlock();
+		currently_decoding = 0;
+		terminate_spkr_at_tick = 0;
+	}
+	k_sem_give(&opus_config_sem);
+}
+#endif
+
 void stream_init(void)
 {
 	uint32_t audio_rate = audio_rate_hz();
-	int opus_sr = opus_wrapper_get_sample_rate(ow);
-
-	navgs_ = audio_rate / opus_sr;
-	if (navgs_ < 1) {
-		navgs_ = 1;
-	}
 
 	/* Table step for 1 kHz: 1024 * 1000 / rate */
 	sine_step = (256 * 1000 * 4) / audio_rate;
@@ -1096,8 +1095,8 @@ void stream_init(void)
 		sine_step = 1;
 	}
 
-	printf("audioRate=%u, opus_sr=%d, navgs=%u, nsamp=%u, block=%u, complexity=%d, sine_step=%u\r\n",
-	       audio_rate, opus_sr, navgs_, nsamp, nsamp * navgs_ * 4,
+	printf("audioRate=%u, opus_sr=%d, nsamp=%u, block=%u, complexity=%d, sine_step=%u\r\n",
+	       audio_rate, opus_wrapper_get_sample_rate(ow), nsamp, AUDIO_BLOCK_FRAMES * 4,
 	       opus_wrapper_get_complexity(ow), sine_step);
 }
 
@@ -1114,6 +1113,16 @@ void stream_run(void)
 		k_sem_take(&main_wake, K_MSEC(MAIN_POLL_MS));
 
 		console_service();
+
+#ifdef CONFIG_APP_CODEC_LOOPBACK
+		if (loopback_active()) {
+			loopback_service();
+			if (!loopback_active()) {
+				lora_rx_begin();
+			}
+			continue;
+		}
+#endif
 
 		ptt = ptt_button || uart_tx_active;
 		if (ptt && !ptt_active) {

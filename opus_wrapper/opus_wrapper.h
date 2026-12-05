@@ -88,6 +88,13 @@ struct OPUS_WRAPPER *opus_wrapper_create(int mode);
  */
 struct OPUS_WRAPPER *opus_wrapper_create_ex(int mode, int frame_ms);
 
+/* Use a common PCM rate while limiting encoded bandwidth to the mode's band. */
+struct OPUS_WRAPPER *opus_wrapper_create_at_rate(int mode, int frame_ms, int sample_rate);
+/* Select a 40 or 60 ms profile between frames, retaining the codec state. */
+int opus_wrapper_set_profile(struct OPUS_WRAPPER *ow, int mode, int frame_ms);
+void opus_wrapper_reset_encoder(struct OPUS_WRAPPER *ow);
+void opus_wrapper_reset_decoder(struct OPUS_WRAPPER *ow);
+
 /*
  * Destroy an Opus wrapper instance
  *

@@ -80,6 +80,11 @@ target_include_directories(app PRIVATE
 # link line on their own.
 target_link_libraries(app PRIVATE opus lr20xx_driver bsp_audio)
 
+if(CONFIG_APP_CODEC_LOOPBACK)
+  target_sources(app PRIVATE src/loopback.c)
+  include(cmake/codec2.cmake)
+endif()
+
 target_compile_definitions(app PRIVATE ENABLE_LR20XX)
 if(CONFIG_APP_MODEM_FSK)
   target_compile_definitions(app PRIVATE MODEM_FSK)

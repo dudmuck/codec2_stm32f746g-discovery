@@ -12,4 +12,8 @@ void stream_cmd_step_bw(bool up);
 void stream_cmd_step_sf(bool slower);
 void stream_cmd_step_pktlen(bool up);
 
+#ifdef CONFIG_APP_CODEC_LOOPBACK
+void stream_cmd_loopback_toggle(void);
+#endif
+
 #endif

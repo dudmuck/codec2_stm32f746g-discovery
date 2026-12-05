@@ -509,7 +509,9 @@ one, so there every frame can wait for its own packet's SNR at no cost in
 delay. The decode loop has to wait for the packet's done record before that
 frame; today it decodes as soon as the bytes are in the buffer.
 
-Recommended for the first version, costing no payload and no delay:
+**Decided by the owner on 2026-12-05 (decision 8 of section 7): gate by SNR.**
+It costs no payload and no delay, so the packet format stays that of 4.3 and
+frames are still decoded while the packet arrives:
 
 1. Header check fails, or the packet does not arrive: conceal its frames
    (4.3).
@@ -524,17 +526,21 @@ rung 6 and 280 ms on rung 7. Phase 3 measures how often: in test mode the
 content of every frame is known, so count the wrong frames that were played
 and the good frames that were concealed, near each rung's cliff.
 
-If too much gets through, the next step is a CRC-8 after each group of frames
-on the rungs that need it. `ladder` rebuilt with more overhead per packet
+The two alternatives below were not chosen. They are kept as fall-backs and
+are not to be built unless the phase 3 count shows the gate lets too much
+through.
+
+The first fall-back is a CRC-8 after each group of frames on the rungs that
+need it. `ladder` rebuilt with more overhead per packet
 (`./build.sh -DHDR=4` and up) shows the cost: one more byte per packet changes
 no rung; two more turn rung 4 from Opus 12 to 8 kbit/s and stretch rung 7 to
 9 frames (350 ms) per packet; four more also stretch rungs 5 and 6 to 5 and
 13 frames. The format version in the header check (4.3) keeps the two formats
 apart.
 
-Holding each packet until it is complete would let the packet's own SNR, or a
-CRC, cover every frame. It adds most of a packet of delay: about 110 ms on
-rungs 4 and 5, 210 ms on rung 6 and 270 ms on rung 7.
+The second is holding each packet until it is complete, which would let the
+packet's own SNR, or a CRC, cover every frame. It adds most of a packet of
+delay: about 110 ms on rungs 4 and 5, 210 ms on rung 6 and 270 ms on rung 7.
 
 ## 5. Phases
 
@@ -703,11 +709,56 @@ and steps through every ladder codec, printing encode and decode time.
 duration at worst; switching codec between frames is clean by ear; the nine
 fixed rates still pass phase 0's two-station test.
 
+**Phase 1 implementation and timing.** The hardware runs at 48 kHz with
+20 ms stereo DMA blocks. Fixed-rate Opus uses the same frame sizes and
+maximum encoded bandwidths as before, with a single 48 kHz encoder and
+decoder. In local loopback, `L` starts or stops the test and `n` changes
+profile at a frame boundary. Codec2 runs at 8 kHz using the submodule's
+sample-rate converters. The existing Opus speed option is now on by
+default. Loopback Opus complexity is 2 at 64K, 3 at 12K/16K/24K, and 5 at
+6K/48K. Codec2 uses the submodule's STM32 single-precision compiler flags.
+
+Board A ran each profile for about 2.4 seconds with room audio. It reported
+zero capture overruns, playback starvation and discarded frames. Maxima
+include sample-rate conversion for Codec2. The percent column uses the
+maximum combined time measured for a single frame. It is not the sum of
+the independent encode and decode maxima.
+
+| Profile | Frame (ms) | Frames | Max encode (ms) | Max decode (ms) | Max combined (ms) | Frame budget used |
+|---|---:|---:|---:|---:|---:|---:|
+| Opus 64K | 60 | 41 | 17.22 | 5.26 | 22.32 | 37.2% |
+| Opus 48K | 40 | 59 | 14.91 | 3.27 | 18.11 | 45.3% |
+| Opus 24K | 40 | 60 | 17.55 | 1.46 | 18.72 | 46.8% |
+| Opus 16K | 40 | 60 | 17.09 | 1.14 | 18.16 | 45.4% |
+| Opus 12K | 40 | 61 | 17.98 | 1.09 | 19.06 | 47.6% |
+| Opus 6K | 40 | 60 | 12.41 | 0.75 | 13.15 | 32.9% |
+| Codec2 3200 | 20 | 120 | 3.32 | 3.16 | 6.47 | 32.4% |
+| Codec2 1600 | 40 | 59 | 6.53 | 6.48 | 12.96 | 32.4% |
+
+The main stack high-water mark during loopback was 29,312 / 40,960 bytes
+(71.56 %). Host checks passed at all nine fixed rates. A host compatibility
+check exchanged fixed-size Opus frames between the prior native PCM rates
+and the new 48 kHz path in both directions.
+
+The numbered antenna regression at −5 dBm passed all rates through 64K
+in both directions. At 96K the initial A → B over passed and B → A lost a
+240-byte fragment at a last-packet SNR of +10.75 dB. A counted 39 of 49
+frames once the stream lost alignment and read 35,040 of 35,280 queued
+bytes. This matches the fixed-rate fragment-loss symptom captured in
+Phase 0. A ten-second 96K repeat passed both ways at 166/166 frames with
+no errors. The radio path and framing were unchanged in Phase 1.
+
+Phase 1 is still open for listening to speech across codec switches.
+Phase 2 has not started.
+
 **Phase 2: rung per over, chosen by hand.** Sections 4.1 to 4.3: rung table,
 header, announce, end packet, separate transmit and receive formats, per-rung
-radio and FIFO configuration. Decision 8 of section 7 has to be made first: it
-can change the packet format and the shape of the receive path. The transmitter's rung is set from the console; the
-receiver follows the announce. In the simulation, packets must carry their
+radio and FIFO configuration. Decision 8 of section 7 is made (SNR gate, 4.6):
+the packet carries no check bytes beyond the header's, and the receive path
+keeps decoding frames as they arrive. This phase builds step 1 of 4.6
+(conceal on a failed header check or a missing packet); the SNR part is
+phase 3. The transmitter's rung is set from the console; the receiver follows
+the announce. In the simulation, packets must carry their
 modulation and reach only a receiver that was on the same setting from the
 start of the preamble, and reconfiguration must take time.
 *Exit:* in simulation and between two stations, an idle receiver receives an
@@ -718,7 +769,7 @@ next; a lost announce costs that over only.
 packet, carry the requested rung in the header, show both ends' view on the
 console and screen. Add a receive-only test mode that counts packets by
 content on a chosen rung and prints SNR statistics, then do section 6. Gate
-frames by SNR as in 4.6 and take its count of wrong frames played and good
+frames by SNR (step 2 of 4.6) and take its count of wrong frames played and good
 frames concealed.
 
 Also prepare the two-board bench of phase 4 (section 3.4). Add a bench
@@ -807,10 +858,10 @@ Logic analyzer: DreamSourceLab U3Pro through
    at 2 bytes per packet.
 7. **Commit** the Zephyr port and Opus update before ADR work starts? Done
    2026-12-04 on branch `zephyr-adr` (section 2).
-8. **Frames from bad packets** (4.6), needed before phase 2: gate by SNR at no
-   cost in payload or delay (recommended to start with, measured in phase 3),
-   a check byte per group of frames on the slow rungs, or hold each packet
-   until it is complete.
+8. **Frames from bad packets** (4.6): decided 2026-12-05, gate by SNR, at no
+   cost in payload or delay; phase 3 measures how well it works. Not chosen,
+   kept as fall-backs: a check byte per group of frames on the slow rungs, or
+   holding each packet until it is complete.
 
 ## 8. Risks
 

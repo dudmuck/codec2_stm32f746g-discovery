@@ -32,9 +32,14 @@ config APP_BOARD_LABEL
 
 config APP_OPUS_SPEED_OPTIMIZATIONS
 	bool "Build libopus with -O2"
+	default y
 	help
 	  The rest of the image follows the global Zephyr optimisation level
 	  (-Os by default, the same as the FreeRTOS firmware).
+
+config APP_CODEC_LOOPBACK
+	bool "Enable the local Opus and Codec2 loopback"
+	default y
 
 config APP_CODEC_STACK_SIZE
 	int "Stack size of the Opus encoder thread"

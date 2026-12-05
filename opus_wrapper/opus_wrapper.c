@@ -74,10 +74,14 @@ struct OPUS_WRAPPER *opus_wrapper_create(int mode)
 
 struct OPUS_WRAPPER *opus_wrapper_create_ex(int mode, int frame_ms)
 {
+    return opus_wrapper_create_at_rate(mode, frame_ms, get_mode_sample_rate(mode));
+}
+
+struct OPUS_WRAPPER *opus_wrapper_create_at_rate(int mode, int frame_ms, int sample_rate)
+{
     struct OPUS_WRAPPER *ow;
     int error;
     int bitrate;
-    int sample_rate;
     int bandwidth;
 
     /* Validate mode */
@@ -92,8 +96,7 @@ struct OPUS_WRAPPER *opus_wrapper_create_ex(int mode, int frame_ms)
     }
 
     /* Get sample rate and bandwidth for this mode */
-    sample_rate = get_mode_sample_rate(mode);
-    bandwidth = get_bandwidth_for_rate(sample_rate);
+    bandwidth = get_bandwidth_for_rate(get_mode_sample_rate(mode));
     printf("opus_wrapper: mode=%d sr=%d bw=%d\r\n", mode, sample_rate, bandwidth);
 
     /* Allocate wrapper state */
@@ -159,6 +162,37 @@ struct OPUS_WRAPPER *opus_wrapper_create_ex(int mode, int frame_ms)
     opus_encoder_ctl(ow->encoder, OPUS_SET_MAX_BANDWIDTH(bandwidth));
 
     return ow;
+}
+
+int opus_wrapper_set_profile(struct OPUS_WRAPPER *ow, int mode, int frame_ms)
+{
+    int bandwidth;
+
+    if (ow == NULL || mode < 0 || mode >= (int)NUM_MODES ||
+        (frame_ms != 40 && frame_ms != 60)) {
+        return OPUS_BAD_ARG;
+    }
+    bandwidth = get_bandwidth_for_rate(get_mode_sample_rate(mode));
+    if (opus_encoder_ctl(ow->encoder, OPUS_SET_BITRATE(mode_bitrates[mode])) != OPUS_OK ||
+        opus_encoder_ctl(ow->encoder, OPUS_SET_MAX_BANDWIDTH(bandwidth)) != OPUS_OK) {
+        return OPUS_INTERNAL_ERROR;
+    }
+
+    ow->mode = mode;
+    ow->bitrate = mode_bitrates[mode];
+    ow->frame_ms = frame_ms;
+    ow->samples_per_frame = ow->sample_rate * frame_ms / 1000;
+    return OPUS_OK;
+}
+
+void opus_wrapper_reset_encoder(struct OPUS_WRAPPER *ow)
+{
+    opus_encoder_ctl(ow->encoder, OPUS_RESET_STATE);
+}
+
+void opus_wrapper_reset_decoder(struct OPUS_WRAPPER *ow)
+{
+    opus_decoder_ctl(ow->decoder, OPUS_RESET_STATE);
 }
 
 void opus_wrapper_destroy(struct OPUS_WRAPPER *ow)

@@ -49,6 +49,18 @@ test counts and the last packet's reception metrics. `K` prints thread stack
 usage. The repository's `test_radio_link.sh` runs all nine fixed rates and
 accepts `TX_DEV` and `RX_DEV` overrides for the ST-Link by-id paths.
 
+### Local codec loopback
+
+Select any fixed rate to start the audio. With headphones attached, use
+`L` to start local microphone-to-headphone loopback. Press `n` to advance
+at the next frame boundary or `L` again to return to receive. The sequence
+is Opus 64K, 48K, 24K, 16K, 12K, 6K, then Codec2 3200 and 1600.
+The console reports peak encode, decode and combined times, along with
+DMA capture overruns, empty playback blocks and discarded frames.
+
+The audio hardware uses 48 kHz, 20 ms stereo DMA blocks. The loopback
+and fixed-rate streams assemble codec frames from those blocks.
+
 ## Structure
 
 | file | role |

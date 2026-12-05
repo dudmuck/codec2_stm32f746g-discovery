@@ -112,11 +112,9 @@ static void select_rate(void)
 		}
 
 		/* 64K and 96K use 60 ms frames */
-		if (rate == OPUS_WRAPPER_MODE_64K || rate == OPUS_WRAPPER_MODE_96K) {
-			ow = opus_wrapper_create_ex(rate, 60);
-		} else {
-			ow = opus_wrapper_create(rate);
-		}
+		int frame_ms = rate >= OPUS_WRAPPER_MODE_64K ? 60 : 40;
+
+		ow = opus_wrapper_create_at_rate(rate, frame_ms, AUDIO_RATE_HZ);
 		if (ow == NULL) {
 			printf("ERROR: opus_wrapper_create(%d) failed\r\n", rate);
 			ui_show_message("opus_wrapper_create() failed");
@@ -219,7 +217,7 @@ int main(void)
 	configure_radio();
 
 	/* The audio hardware runs at the sample rate of the selected Opus mode */
-	audio_ok = audio_start(opus_wrapper_get_sample_rate(ow), nsamp) == 0;
+	audio_ok = audio_start(AUDIO_RATE_HZ, AUDIO_BLOCK_FRAMES) == 0;
 	if (!audio_ok) {
 		printf("\e[31mAUDIO INIT FAIL\e[0m\r\n");
 	}

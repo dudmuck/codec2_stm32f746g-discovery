@@ -2,8 +2,8 @@
  * Audio front end: WM8994 codec on SAI2, driven by ST's BSP on top of the
  * STM32 HAL, with circular DMA in both directions.
  *
- * Each direction has one DMA buffer of two blocks; a block holds one codec
- * frame of interleaved stereo samples.  The DMA half/complete interrupts tell
+ * Each direction has one DMA buffer of two 20 ms stereo blocks.
+ * The DMA half/complete interrupts tell
  * which block has just been filled (microphone) or played (speaker).
  */
 #ifndef AUDIO_H
@@ -14,8 +14,10 @@
 
 #include <zephyr/kernel.h>
 
-/* Largest block: 60 ms at 48 kHz */
-#define AUDIO_MAX_BLOCK_FRAMES 2880
+#define AUDIO_RATE_HZ 48000
+#define AUDIO_BLOCK_MS 20
+#define AUDIO_BLOCK_FRAMES (AUDIO_RATE_HZ * AUDIO_BLOCK_MS / 1000)
+#define AUDIO_MAX_BLOCK_FRAMES AUDIO_BLOCK_FRAMES
 
 /* Bring the codec output up muted, so the speaker does not float while the
  * rate is being selected. */

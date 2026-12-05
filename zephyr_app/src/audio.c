@@ -46,7 +46,7 @@ extern SAI_HandleTypeDef haudio_in_sai;
 /* Two blocks per direction, interleaved stereo.  DMA targets must not sit
  * behind the data cache.  The FreeRTOS firmware used the SDRAM; here they are
  * in the DTCM RAM, which the DMA reaches through the AHB slave port and which
- * the data cache does not cover (46 KB of its 64 KB). */
+ * the data cache does not cover. */
 #define BUF_SAMPLES (2 * AUDIO_MAX_BLOCK_FRAMES * 2)
 
 static int16_t __dtcm_noinit_section __aligned(4) in_buf[BUF_SAMPLES];
@@ -259,7 +259,7 @@ static uint32_t take_event(uint32_t pending, uint32_t half, uint32_t full, uint3
 
 int audio_early_init(void)
 {
-	if (BSP_AUDIO_OUT_Init(OUTPUT_DEVICE_HEADPHONE, 0, I2S_AUDIOFREQ_16K) != AUDIO_OK) {
+	if (BSP_AUDIO_OUT_Init(OUTPUT_DEVICE_HEADPHONE, 0, I2S_AUDIOFREQ_48K) != AUDIO_OK) {
 		return -EIO;
 	}
 	BSP_AUDIO_OUT_SetMute(AUDIO_MUTE_ON);
