@@ -112,7 +112,7 @@ passed the SNR gate and intact frames that were concealed.
 
 | Key | Action |
 |-----|--------|
-| `I` | Select full-length packets on the chosen rung, SF8 / 1000 kHz at 16 bytes, or SF7 / 500 kHz at 16 bytes. Use the same profile at both ends. |
+| `I` | Select full-length packets on the chosen rung or one of the 16-byte profiles. SF8 / 1000 kHz and SF7 / 500 kHz are tie points. SF12 / 125 kHz is for the weak terminated-port reference. Use the same profile at both ends. |
 | `M` | Toggle receive-only packet scoring. Entering clears the counters. Read `?` before leaving. |
 | `G` | Send 200 measurement packets, or stop an active burst after its current packet. |
 | `J` | Use the same printable `ABC…ZABC…` payload for each packet. For generator replay, calculate loss against the generator's transmitted packet count. |

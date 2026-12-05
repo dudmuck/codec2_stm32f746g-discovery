@@ -73,6 +73,16 @@ static unsigned measure_profile;
 static uint16_t measure_sent;
 static unsigned pa_row = CONFIG_APP_ADR_BENCH_TX_ROW;
 
+static const struct {
+	unsigned bw;
+	unsigned sf;
+} measure_profiles[] = {
+	{ ADR_BW_KHZ, 0 }, /* SF comes from the selected rung. */
+	{ 1000, 8 },
+	{ 500, 7 },
+	{ 125, 12 }, /* Receive the terminated-port reference at default power. */
+};
+
 struct measure_samples {
 	unsigned count;
 	int min, max;
@@ -213,9 +223,12 @@ static unsigned measure_length(void)
 
 static void configure_measurement(bool receive)
 {
-	unsigned bw = measure_profile == 2 ? 500 : ADR_BW_KHZ;
-	unsigned sf = measure_profile ? (measure_profile == 2 ? 7 : 8) :
-					 adr_ladder[selected_rung].sf;
+	unsigned bw = measure_profiles[measure_profile].bw;
+	unsigned sf = measure_profiles[measure_profile].sf;
+
+	if (sf == 0) {
+		sf = adr_ladder[selected_rung].sf;
+	}
 
 	configure_modem(bw, sf, measure_length(), receive);
 	printf("ADR measure profile: %u kHz SF%u, %u bytes\r\n", bw, sf, measure_length());
@@ -224,8 +237,9 @@ static void configure_measurement(bool receive)
 void adr_cycle_measure_profile(void)
 {
 	if (adr_idle() && !measure_rx && !measure_tx) {
-		measure_profile = (measure_profile + 1) % 3;
-		printf("ADR measure profile %u (0=ladder, 1=SF8/1000, 2=SF7/500)\r\n",
+		measure_profile = (measure_profile + 1) %
+				  (sizeof(measure_profiles) / sizeof(measure_profiles[0]));
+		printf("ADR measure profile %u (0=ladder, 1=SF8/1000, 2=SF7/500, 3=SF12/125)\r\n",
 		       measure_profile);
 	}
 }
@@ -617,6 +631,15 @@ static bool below_limit(struct radio_rx_metrics metrics)
 	return metrics.valid && metrics.snr_quarter_db < adr_required_snr(rx_rung->id);
 }
 
+static void trace_packet(int rung, int seq, struct radio_rx_metrics metrics)
+{
+	if (trace_packets) {
+		printf("ADR packet rung=%d seq=%d valid=%u snr_qdb=%d signal_half_dbm=%d\r\n",
+		       rung, seq, metrics.valid, metrics.snr_quarter_db,
+		       metrics.rssi_signal_half_dbm);
+	}
+}
+
 static void record_packet(struct radio_rx_metrics metrics, int seq)
 {
 	rx_seen_packets += seq != -2;
@@ -627,11 +650,7 @@ static void record_packet(struct radio_rx_metrics metrics, int seq)
 		rx_metric_count++;
 		rx_previous = metrics;
 	}
-	if (trace_packets) {
-		printf("ADR packet rung=%u seq=%d valid=%u snr_qdb=%d signal_half_dbm=%d\r\n",
-		       rx_rung->id, seq, metrics.valid, metrics.snr_quarter_db,
-		       metrics.rssi_signal_half_dbm);
-	}
+	trace_packet(rx_rung->id, seq, metrics);
 }
 
 static void read_peer_request(const struct adr_header *header)
@@ -786,6 +805,7 @@ static void receive_announce(void)
 	const struct adr_rung *rung = valid ? adr_rung_from_id(header.rung_id) : NULL;
 
 	if (rung == NULL) {
+		trace_packet(-1, -2, metrics);
 		remove_packet(length);
 		return;
 	}

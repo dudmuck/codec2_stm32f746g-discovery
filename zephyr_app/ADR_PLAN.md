@@ -844,12 +844,37 @@ corrupt frames passed or intact frames concealed. On rung 3 one corrupt
 early frame passed and two intact frames were concealed. These checks use
 strong reception on the boards and a synthetic fade on the host.
 
-The conducted sensitivity sweep, PA-row and pad-reference readings, and
-terminated-port leak checks remain open. The bench owner requires default
+The conducted sensitivity sweep and terminated-port leak checks remain open.
+The bench owner requires default
 −5 dBm or lower when an RF cable is connected. Establish the pad reference at
 the allowed power and record the terminated level only if it is above the
-noise floor. Agree on a separate terminated-port test if the default-power
-reading is too weak for the reference measurement.
+noise floor. Use the SF12 / 125 kHz test profile in the reference measurement
+if the wider profile prevents a usable reading at default power. Use the
+same modulation and transmit settings for its conducted and terminated cells.
+
+**Cabled PA-row readings, 2026-12-05.** Both boards were joined through a
+20 dB fixed pad and the Vaunix LDA-802EH calibrated at 917.6 MHz. Each
+direction and row ran 200 rung 0 measurement packets without packet errors,
+duplicates or overflows. These are the receiving chips' median signal RSSI
+readings with the LDA set to 0 dB. They include cable, pad and LDA insertion
+loss and the receiver's RSSI offset.
+
+| PA row | A → B signal RSSI (dBm) | B → A signal RSSI (dBm) |
+|-------:|-----------------------:|-----------------------:|
+| 0 | −30 | −32 |
+| 1 | −43 | −43 |
+| 3 | −52 | −53 |
+| 5 | −59 | −59 |
+| 6 | −61 | −61 |
+| 7 | −63 | −64 |
+| 8 | −101 | −101 |
+
+At LDA 60 dB, the default row gave −89 dBm A → B and −90 dBm B → A with
+all 200 packets received in each direction. These are conducted reference
+readings through nominal 80 dB of attenuation. Row 8 uses a −9 dBm power
+field with the low-power PA configuration and reached the same received
+level in both directions. The measured sensitivity sweep uses that row.
+Row 9 uses a +22 dBm power field and remains unverified.
 
 **Phase 4: close the loop.** Section 4.4, with a console command to pin the
 rung. Simulation: scripted SNR per direction and a loss curve per SF taken
