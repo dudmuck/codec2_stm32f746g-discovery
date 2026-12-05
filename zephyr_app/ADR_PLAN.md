@@ -600,11 +600,60 @@ packets and a normal end-of-stream timeout. Its last packet read
 16K speech check has now passed in both directions. The cause of the
 earlier reverse audio failure was not established.
 
-The FIFO analyzer comparison remains open. Restore the default −5 dBm
-before hooking up the analyzer. Capture DIO8 with SCK, MOSI, MISO, NSS and
-BUSY during a numbered over. Include a TX threshold event, and on the
-receiving board include an RX threshold read and RX_DONE if the
-default-power link delivers a packet.
+**FIFO analyzer check, 2026-12-05.** Captured both LR2021 SPI buses, BUSY,
+and DIO8 at 125 MS/s on the U3Pro16. Both boards used antennas at the
+default −5 dBm, with a numbered 6K over in each direction (SF9 / 500 kHz).
+The hardware asserted DIO8 for TX FIFO low before TX_DONE. In one
+240-byte packet the receiver serviced seven RX FIFO high interrupts,
+reading 31–32 bytes at a time, then read the last 19 bytes at RX_DONE. This
+matches the threshold ordering used by the simulator for a drained FIFO.
+The capture does not distinguish edge- and level-triggered behavior while
+a FIFO stays past its threshold.
+
+The first capture found a TX-to-RX turnaround fault at +14 dB packet SNR.
+After A transmitted a 90-byte tail, the trace showed `SetRx` with the
+90-byte setting still in effect. A missed all four 240-byte packets that B
+sent and received only B's 90-byte tail (3 of 35 frames). The driver now sets
+the maximum length to 255 before entering explicit-header RX. The second
+capture confirmed the write between TX_DONE and `SetRx`. A then received
+34 of 34 frames and B received 35 of 35, with zero drops, duplicates,
+corruption or gaps. The simulator now applies the receive length limit.
+With that limit modeled, the pre-fix host matrix reproduced the failure.
+The fixed host matrix passed every rate. The captured failure explains how
+an over can produce only a squelch tail after a role change. The earlier
+speech failures had no synchronized trace.
+
+**Post-fix antenna sweep.** With both probes attached and power at −5 dBm,
+each rate ran a three-second numbered over A → B, followed by B → A
+without resetting between the two. RSSI columns list `rssi_pkt` and
+`rssi_signal_pkt` in dBm, then SNR in dB, for the last completed packet.
+
+| Rate | A → B queued / RX | A → B RSSI / signal / SNR | B → A queued / RX | B → A RSSI / signal / SNR | Result |
+|---|---|---|---|---|---|
+| 6K | 75 / 75 | -36.00 / -34.00 / 14.00 | 75 / 75 | -36.00 / -34.00 / 14.00 | Pass |
+| 8K | 75 / 75 | -35.00 / -33.00 / 16.50 | 75 / 75 | -36.00 / -34.00 / 16.00 | Pass |
+| 12K | 74 / 74 | -35.00 / -34.00 / 15.50 | 75 / 75 | -36.00 / -34.00 / 15.25 | Pass |
+| 16K | 75 / 75 | -36.00 / -34.00 / 15.00 | 75 / 75 | -36.00 / -34.00 / 15.00 | Pass |
+| 24K | 74 / 74 | -36.00 / -34.00 / 13.50 | 74 / 74 | -36.00 / -34.00 / 13.25 | Pass |
+| 32K | 74 / 74 | -35.00 / -34.00 / 10.75 | 74 / 74 | -36.00 / -34.00 / 10.75 | Pass |
+| 48K | 74 / 74 | -35.00 / -34.00 / 11.75 | 74 / 74 | -35.00 / -34.00 / 11.50 | Pass |
+| 64K | 49 / 31 | -35.00 / -34.00 / 11.25 | 50 / 35 | -36.00 / -34.00 / 10.50 | Fail |
+| 96K | 50 / 3 | -35.00 / -34.00 / 10.00 | 49 / 49 | -36.00 / -34.00 / 10.50 | Fail |
+
+The seven lower rates had zero drops, duplicates, corruption and gaps.
+The highest stack usage was 66.68 % (A's 48K encoder). The 64K run had one
+reported corrupt frame in each direction. At 96K, B reported one corrupt
+frame. The last-packet SNR for each failing run was at least +10 dB.
+
+In a separate 96K A → B capture, A transmitted 147 packets, B completed
+146 receptions. Packet 26 was missing. All 146 received payloads matched
+their corresponding TX payloads byte for byte on SPI. The receiver grouped the subsequent
+packets at the wrong frame boundaries. The missing packet did not produce
+RX_DONE. A later interrupt reported a LoRa header error. The capture does
+not establish why the fragment was missed. An experimental extra 1 ms
+between fragments did not prevent the 96K failure and was removed. Phase 0
+remains open on 64K and 96K. Repeat those rates with the analyzer probes off
+and the same antenna setup to check whether the reception loss persists.
 
 **Phase 1: 48 kHz audio and switchable codecs, radio untouched.** Section 4.5.
 Add a loopback command that runs microphone to encoder to decoder to speaker

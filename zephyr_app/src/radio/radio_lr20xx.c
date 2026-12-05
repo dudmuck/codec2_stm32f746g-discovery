@@ -494,9 +494,27 @@ void SetChannel_lr20xx(unsigned hz)
 	}
 }
 
+/* Payload length last written to the chip's packet parameters (0 = unknown) */
+static uint8_t last_pkt_params_len;
+
 static void Rx_lr20xx(unsigned timeout_us)
 {
 	uint32_t timeout_rtc;
+
+#ifndef MODEM_FSK
+	/* In explicit-header RX this field caps the incoming packet length.
+	 * A short TX tail leaves its length in the shared packet parameters. */
+	if (lora_pkt_params.pkt_mode == LR20XX_RADIO_LORA_PKT_EXPLICIT &&
+	    last_pkt_params_len != UINT8_MAX) {
+		lora_pkt_params.pld_len_in_bytes = UINT8_MAX;
+		lr20xx_status_t packet_status_rc =
+			lr20xx_radio_lora_set_packet_params(NULL, &lora_pkt_params);
+		ASSERT_LR20XX_RC(packet_status_rc);
+		if (packet_status_rc == LR20XX_STATUS_OK) {
+			last_pkt_params_len = UINT8_MAX;
+		}
+	}
+#endif
 
 	if (timeout_us == 0) {
 		/* Continuous RX mode */
@@ -526,9 +544,6 @@ static void set_tx_dbm_lr20xx(int8_t dbm)
 
 	ASSERT_LR20XX_RC( lr20xx_radio_common_set_tx_params(NULL, power_half_dbm, LR20XX_RADIO_COMMON_RAMP_48_US) );
 }
-
-/* Payload length last written to the chip's packet parameters (0 = unknown) */
-static uint8_t last_pkt_params_len;
 
 int Send_lr20xx(uint8_t size/*, timestamp_t maxListenTime, timestamp_t channelFreeTime, int rssiThresh*/)
 {

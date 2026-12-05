@@ -241,7 +241,10 @@ static void *chip_rx_thread(void *arg)
 		pthread_mutex_lock(&chip);
 		switch (m[0]) {
 		case 'S':
-			if (mode == LR20XX_SYSTEM_CHIP_MODE_RX) {
+			/* The LR2021 rejects an explicit header above the nonzero
+			 * payload limit left in its shared TX/RX packet settings. */
+			if (mode == LR20XX_SYSTEM_CHIP_MODE_RX &&
+			    (pkt.pld_len_in_bytes == 0 || m[1] <= pkt.pld_len_in_bytes)) {
 				rx_receiving = 1;
 				rx_cur_len = m[1];
 			}
