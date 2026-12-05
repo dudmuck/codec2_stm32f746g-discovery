@@ -35,6 +35,7 @@ struct adr_header {
 
 extern const struct adr_rung adr_ladder[ADR_RUNG_COUNT];
 const struct adr_rung *adr_rung_from_id(uint8_t id);
+int adr_required_snr(unsigned rung_id); /* quarter dB */
 unsigned adr_packet_bytes(const struct adr_rung *rung);
 void adr_header_encode(uint8_t *out, const struct adr_header *header);
 bool adr_header_decode(struct adr_header *header, const uint8_t *in);

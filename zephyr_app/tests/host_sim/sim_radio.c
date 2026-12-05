@@ -43,6 +43,7 @@ static lr20xx_radio_lora_pkt_params_t pkt;
 static unsigned tx_gen;
 static int tx_pending;
 static unsigned rx_pkt_len, rx_cur_len;
+static uint8_t rx_snr_quarter_db;
 static int rx_receiving;
 static uint64_t rx_ready_at;
 static const char *adr_fault;
@@ -171,7 +172,7 @@ static unsigned bw_hz(void)
 
 /* Selected once from the bytes already queued at SetTx. Drop or corrupt one
  * packet of the named kind, without changing the transmitter's timeline. */
-static bool inject_adr_fault(unsigned len, bool *corrupt)
+static bool inject_adr_fault(unsigned len, int *corrupt_at, int *snr)
 {
 	uint8_t wire_header[ADR_HEADER_BYTES];
 	struct adr_header header;
@@ -186,7 +187,11 @@ static bool inject_adr_fault(unsigned len, bool *corrupt)
 		return false;
 	}
 	if (!header.announce && !header.end && strcmp(adr_fault, "header") == 0) {
-		*corrupt = true;
+		*corrupt_at = ADR_HEADER_BYTES - 1;
+		injected = true;
+	} else if (!header.announce && !header.end && strcmp(adr_fault, "fade") == 0) {
+		*corrupt_at = ADR_HEADER_BYTES + 2;
+		*snr = -120;
 		injected = true;
 	} else if ((header.announce && strcmp(adr_fault, "announce") == 0) ||
 		   (header.end && strcmp(adr_fault, "end") == 0) ||
@@ -205,7 +210,8 @@ static void *chip_tx_thread(void *arg)
 	for (;;) {
 		unsigned gen, len;
 		uint64_t t0, toa_us, hdr_us;
-		bool aborted = false, corrupt = false, drop;
+		bool aborted = false, drop;
+		int corrupt_at = -1, snr = 40;
 		uint8_t modulation;
 
 		pthread_mutex_lock(&chip);
@@ -216,7 +222,7 @@ static void *chip_tx_thread(void *arg)
 		gen = tx_gen;
 		len = pkt.pld_len_in_bytes;
 		modulation = (mod.sf << 4) | mod.bw;
-		drop = inject_adr_fault(len, &corrupt);
+		drop = inject_adr_fault(len, &corrupt_at, &snr);
 		toa_us = (uint64_t)lr20xx_radio_lora_get_time_on_air_in_ms(&pkt, &mod) * 1000u;
 		/* preamble + sync (4.25 symbols) + header block (8 symbols) */
 		hdr_us = (uint64_t)((pkt.preamble_len_in_symb + 12.25) * (1u << mod.sf) * 1e6 / bw_hz());
@@ -243,7 +249,7 @@ static void *chip_tx_thread(void *arg)
 			pthread_mutex_unlock(&chip);
 			if (!aborted) {
 				if (!drop) {
-					air_send('B', b ^ ((corrupt && i == ADR_HEADER_BYTES - 1) ? 1 : 0), 0);
+					air_send('B', b ^ (i == (unsigned)corrupt_at ? 1 : 0), 0);
 				}
 				sim_air_bytes++;
 			}
@@ -265,7 +271,7 @@ static void *chip_tx_thread(void *arg)
 				air_send('A', 0, 0);
 			}
 		} else if (!drop) {
-			air_send('E', 0, 0);
+			air_send('E', (uint8_t)snr, 0);
 		}
 	}
 	return NULL;
@@ -303,6 +309,7 @@ static void *chip_rx_thread(void *arg)
 			if (rx_receiving && mode == LR20XX_SYSTEM_CHIP_MODE_RX) {
 				rx_receiving = 0;
 				rx_pkt_len = rx_cur_len;
+				rx_snr_quarter_db = m[1];
 				sim_rx_pkts++;
 				raise_irq(LR20XX_SYSTEM_IRQ_RX_DONE);   /* continuous RX: stays in RX */
 			}
@@ -473,7 +480,7 @@ lr20xx_hal_status_t lr20xx_hal_read(const void *context, const uint8_t *cmd, con
 	case 0x011C: data[0] = rx_level >> 8; data[1] = rx_level; break;
 	case 0x011D: data[0] = tx_level >> 8; data[1] = tx_level; break;
 	case 0x0212: data[0] = rx_pkt_len >> 8; data[1] = rx_pkt_len; break;
-	case 0x022A: data[1] = rx_pkt_len; data[2] = 40; data[3] = 60; data[4] = 60; break;  /* SNR 10 dB, -60 dBm */
+	case 0x022A: data[1] = rx_pkt_len; data[2] = rx_snr_quarter_db; data[3] = 60; data[4] = 60; break;
 	default: break;
 	}
 	pthread_mutex_unlock(&chip);

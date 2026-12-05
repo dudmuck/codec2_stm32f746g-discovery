@@ -47,26 +47,39 @@ static void txDoneCB(void)
 	stream_tx_done();
 }
 
-/* Lengths of the received packets the main loop has not dealt with yet, in
+/* Status and length for packets the main loop has not dealt with yet, in
  * order of arrival.  The receiver plays audio in real time while packets
  * arrive faster than that, so a packet (or two: the short last packet of a
  * transmission comes right behind the one before it) can complete while the
  * frames of an earlier one are still being decoded.  Guarded by the radio
  * lock. */
 #define RX_DONE_QUEUE_LEN 8
-static uint8_t rx_done_len[RX_DONE_QUEUE_LEN];
+static struct {
+	uint8_t length;
+	struct radio_rx_metrics metrics;
+} rx_done[RX_DONE_QUEUE_LEN];
 static uint8_t rx_done_head;
 static uint8_t rx_done_count;
 static uint32_t rx_done_lost;
 
-int radio_rx_done_peek(void)
+int radio_rx_done_peek_metrics(struct radio_rx_metrics *metrics)
 {
-	int len;
+	int len = -1;
 
 	radio_lock();
-	len = (rx_done_count > 0) ? rx_done_len[rx_done_head] : -1;
+	if (rx_done_count > 0) {
+		len = rx_done[rx_done_head].length;
+		if (metrics) {
+			*metrics = rx_done[rx_done_head].metrics;
+		}
+	}
 	radio_unlock();
 	return len;
+}
+
+int radio_rx_done_peek(void)
+{
+	return radio_rx_done_peek_metrics(NULL);
 }
 
 void radio_rx_done_pop(void)
@@ -94,7 +107,14 @@ unsigned radio_rx_done_flush(void)
 static void rxDoneCB(uint8_t size, float rssi, float snr, float rssi_signal, bool status_valid)
 {
 	if (rx_done_count < RX_DONE_QUEUE_LEN) {
-		rx_done_len[(rx_done_head + rx_done_count) % RX_DONE_QUEUE_LEN] = size;
+		unsigned tail = (rx_done_head + rx_done_count) % RX_DONE_QUEUE_LEN;
+
+		rx_done[tail].length = size;
+		rx_done[tail].metrics = (struct radio_rx_metrics) {
+			.rssi_signal_half_dbm = (int16_t)(rssi_signal * 2),
+			.snr_quarter_db = (int16_t)(snr * 4),
+			.valid = status_valid,
+		};
 		rx_done_count++;
 	} else {
 		rx_done_lost++;
@@ -321,6 +341,13 @@ void start_radio(void)
 	lorahal.setChannel(CONFIG_APP_RF_FREQ_HZ);
 
 	lorahal.set_tx_dbm(CONFIG_APP_TX_DBM);
+#if defined(CONFIG_APP_ADR) && CONFIG_APP_ADR_BENCH_TX_ROW != 0
+	_Static_assert(CONFIG_APP_ADR_BENCH_TX_ROW == 1 || CONFIG_APP_ADR_BENCH_TX_ROW == 3 ||
+		       CONFIG_APP_ADR_BENCH_TX_ROW >= 5, "Undefined ADR bench PA row");
+	if (!radio_bench_set_row(CONFIG_APP_ADR_BENCH_TX_ROW)) {
+		printf("ADR boot PA row %d failed\r\n", CONFIG_APP_ADR_BENCH_TX_ROW);
+	}
+#endif
 
 #ifdef MODEM_FSK
 	/* FSK packet config: preamble in bits, variable length, CRC on */

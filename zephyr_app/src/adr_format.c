@@ -28,6 +28,14 @@ const struct adr_rung *adr_rung_from_id(uint8_t id)
 	return NULL;
 }
 
+int adr_required_snr(unsigned rung_id)
+{
+	/* Provisional values from ADR_PLAN.md §4.4, in quarter dB. */
+	static const int8_t limits[ADR_RUNG_COUNT] = { -8, -20, -30, -40, -52, -64, -76, -86 };
+
+	return limits[rung_id];
+}
+
 unsigned adr_packet_bytes(const struct adr_rung *rung)
 {
 	return ADR_HEADER_BYTES + (rung->frames_per_packet ?

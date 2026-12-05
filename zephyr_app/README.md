@@ -103,7 +103,28 @@ then use the blue button or `t` and `r` to transmit. The other board follows
 the announce and returns to rendezvous at the end of the over. `?` prints
 ADR counters, and `A` returns an idle station to its fixed rate.
 
+`?` also shows the proposed request to the peer and the last request heard.
+The display shows these with the selected transmit rung. Rung selection
+stays manual. `T` enables known test frames and counts corrupt frames that
+passed the SNR gate and intact frames that were concealed.
+
+### ADR bench measurement
+
+| Key | Action |
+|-----|--------|
+| `I` | Select full-length packets on the chosen rung, SF8 / 1000 kHz at 16 bytes, or SF7 / 500 kHz at 16 bytes. Use the same profile at both ends. |
+| `M` | Toggle receive-only packet scoring. Entering clears the counters. Read `?` before leaving. |
+| `G` | Send 200 measurement packets, or stop an active burst after its current packet. |
+| `J` | Use the same printable `ABC…ZABC…` payload for each packet. For generator replay, calculate loss against the generator's transmitted packet count. |
+| `V` | Toggle per-packet trace. The log reports SNR in quarter dB and signal RSSI in half dBm. The trace uses sequence `-1` for an announce and `-2` for a bad ADR header. |
+| `P` / `p` | Cycle the bench PA rows in plan section 3.4 or restore row 0. `CONFIG_APP_ADR_BENCH_TX_ROW` selects the boot row. |
+
+For a two-board packet test, set the same profile and rung on both boards,
+arm the receiver with `M`, start the burst with `G`, and read `?` at the
+receiver after the transmitter reports 200 sent. Check the overflow count
+before using the result in a sensitivity sweep.
+
 `tests/host_sim/adr_matrix.py` checks the manual-rung exchanges, PTT release
-timing, and recovery from lost announces, data packets, bad headers, and end
-packets. Run `./build.sh` from that directory before running the matrix.
+timing, recovery from lost or corrupt packets, and SNR gating for a sudden
+fade. Run `./build.sh` and then `python3 adr_matrix.py` from that directory.
 See [ADR_PLAN.md](ADR_PLAN.md) for the wire format and later phases.

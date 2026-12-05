@@ -130,4 +130,9 @@ typedef struct {
 } streaming_config_t;
 extern streaming_config_t streaming_cfg;
 
+#ifdef CONFIG_APP_ADR
+bool radio_bench_set_row(unsigned row);
+unsigned radio_bench_next_row(unsigned row);
+#endif
+
 #endif /* RADIO_H */

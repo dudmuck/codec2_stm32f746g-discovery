@@ -19,10 +19,10 @@ def read_node(tag, node):
     errors = ("AddressSanitizer", "runtime error", "ADR codec unavailable", "ADR TX start failed")
     if any(error in log for error in errors):
         raise AssertionError(path)
-    summary = re.search(r"^ADR stats: (.*)", log, re.M)
-    if summary is None:
+    summaries = re.findall(r"^ADR (?:stats|quality): (.*)", log, re.M)
+    if len(summaries) != 2:
         raise AssertionError(f"Missing summary in {path}")
-    stats = {key: int(value) for key, value in COUNTERS.findall(summary[1])}
+    stats = {key: int(value) for line in summaries for key, value in COUNTERS.findall(line)}
     tx_overs = re.findall(r"^ADR TX end rung=(\d+) frames=(\d+)", log, re.M)
     received = re.findall(r"^ADR RX announce rung=(\d+)", log, re.M)
     return stats, [(int(rung), int(frames)) for rung, frames in tx_overs], list(map(int, received))
@@ -51,16 +51,25 @@ def validate(rung, fault, release_ms):
         assert b["rx"] == a_overs[-1][1] and b["concealed"] == 0, (tag, b)
     elif fault == "end":
         assert a_overs[-1][1] <= b["rx"] <= a["tx"] and b["concealed"] == 0, (tag, b)
+    elif fault == "fade":
+        gated = 1 if rung == 0 else 2
+        assert b["concealed"] == b["gated"] == gated and b["rx"] + gated == a["tx"], (tag, b)
+        assert b["wrong_played"] == (0 if rung == 0 else 1), (tag, b)
+        assert b["good_concealed"] == (0 if rung == 0 else 2), (tag, b)
     else:
         missing = (1 if rung == 0 else 2) if fault in {"header", "stream"} else 0
         assert b["concealed"] == missing and b["rx"] + missing == a["tx"], (tag, a, b)
-    assert all(node["bad"] == node["overflow"] == 0 for node in (a, b)), (tag, a, b)
+    assert a["bad"] == a["overflow"] == b["overflow"] == 0, (tag, a, b)
+    assert b["bad"] == (fault == "fade"), (tag, b)
+    assert (a["request_from_peer"] == 15) == (fault == "announce"), (tag, a)
+    assert b["request_from_peer"] != 15, (tag, b)
     print(f"PASS {tag}", flush=True)
 
 
 def main():
     cases = [(rung, None, 0) for rung in range(8)]
     cases += [(rung, fault, 0) for rung in (0, 3) for fault in ("stream", "header")]
+    cases += [(rung, "fade", 0) for rung in (0, 3)]
     cases += [(3, "announce", 0), (3, "end", 0)]
     cases += [(rung, None, offset) for rung in (0, 7) for offset in (-67, 73)]
     with ThreadPoolExecutor(max_workers=6) as executor:

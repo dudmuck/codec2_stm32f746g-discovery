@@ -47,8 +47,15 @@ extern volatile uint8_t fifo_rx_overflow;
 
 void start_radio(void);
 void radio_configure_fixed_fifo(void);
-/* Queue of received packet lengths (radio lock taken inside) */
+struct radio_rx_metrics {
+	int16_t rssi_signal_half_dbm;
+	int16_t snr_quarter_db;
+	bool valid;
+};
+
+/* Queue of completed packets (radio lock taken inside). */
 int radio_rx_done_peek(void);        /* oldest unconsumed packet, -1: none */
+int radio_rx_done_peek_metrics(struct radio_rx_metrics *metrics);
 void radio_rx_done_pop(void);
 unsigned radio_rx_done_flush(void);  /* returns how many were pending */
 void radio_print_status(void);

@@ -23,5 +23,6 @@ void ui_set_tx_duration(int dur, unsigned interval);
 
 /* Status line: signal report of the last packet; (0, 0) clears it. */
 void ui_set_rssi_snr(float rssi, float snr);
+void ui_set_adr_requests(bool enabled, unsigned tx, unsigned to_peer, unsigned from_peer);
 
 #endif

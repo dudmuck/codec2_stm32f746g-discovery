@@ -74,6 +74,9 @@ static void print_help(void)
 	printf("  K: thread stack usage\r\n");
 #ifdef CONFIG_APP_ADR
 	printf("  A: manual ADR on/off   0..7: TX rung in manual ADR\r\n");
+	printf("  In ADR: V packet trace, M measure RX, G packet burst, I measurement profile\r\n");
+	printf("  J: use repeating ABC... payload for capture and replay\r\n");
+	printf("  P: next bench PA row   p: restore row 0\r\n");
 #endif
 	printf("  R: reset MCU\r\n");
 }
@@ -113,6 +116,25 @@ static void run_command(uint8_t c)
 			return;
 		}
 		switch (c) {
+		case 'M':
+			adr_toggle_measure_rx();
+			return;
+		case 'G':
+			adr_toggle_measure_tx();
+			return;
+		case 'I':
+			adr_cycle_measure_profile();
+			return;
+		case 'J':
+			adr_toggle_measure_replay();
+			return;
+		case 'P':
+		case 'p':
+			adr_set_bench_power(c == 'P');
+			return;
+		case 'V':
+			adr_toggle_packet_trace();
+			return;
 		case '?':
 			adr_print_stats();
 			radio_print_last_rx();

@@ -4,10 +4,13 @@
 #   flags: T test mode (numbered frames)   B key with the PTT button
 #          D node b also keys up during node a's first over
 #          A manual ADR, using the rate argument as a rung index
+#          M with A sends a measurement burst within the given test duration
+#          I uses the SF8/1000 16-byte measurement profile
+#          J sends and scores a repeated payload for generator replay
 #   env:   SIM_EXTRA_MS=n   lengthen each over by n ms (moves the PTT release
 #                           relative to the packet boundaries)
 #          SIM_LEVEL_IRQ=1  FIFO threshold flags are level- instead of edge-type
-#          SIM_DROP_ADR_A=announce|end|stream|header  inject once on A
+#          SIM_DROP_ADR_A=announce|end|stream|header|fade  inject once on A
 #          SIM_SPK=1        save what node b's speaker played (16-bit mono)
 # Logs: build/out/<tag>.a.log, <tag>.b.log
 HERE=$(cd "$(dirname "$0")" && pwd)

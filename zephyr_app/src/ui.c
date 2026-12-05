@@ -20,6 +20,7 @@
 #include <lvgl.h>
 
 #include "app.h"
+#include "adr_format.h"
 #include "audio.h"
 #include "lr20xx.h"
 #include "radio.h"
@@ -41,6 +42,9 @@ enum {
 	REQ_STATUS,
 };
 static atomic_t requests;
+#ifdef CONFIG_APP_ADR
+static atomic_t adr_requests;
+#endif
 
 enum status_kind {
 	STATUS_NONE,
@@ -71,6 +75,9 @@ static lv_obj_t *mic_label;
 static lv_obj_t *pktlen_label;
 static lv_obj_t *status_label;
 static lv_obj_t *opmode_label;
+#ifdef CONFIG_APP_ADR
+static lv_obj_t *adr_label;
+#endif
 static bool radio_screen_shown;
 
 /* ---- widgets --------------------------------------------------------------- */
@@ -234,6 +241,9 @@ static void build_radio_screen(void)
 	make_button(scr, "UP", &lv_font_montserrat_14, 10, 152, 84, 30, cmd_btn_cb, CMD_PKTLEN_UP);
 	make_button(scr, "DOWN", &lv_font_montserrat_14, 10, 188, 84, 30, cmd_btn_cb, CMD_PKTLEN_DOWN);
 	pktlen_label = make_label(scr, "", &lv_font_montserrat_24, 104, 170);
+#ifdef CONFIG_APP_ADR
+	adr_label = make_label(scr, "", &lv_font_montserrat_14, 104, 206);
+#endif
 
 	/* bottom line: link status on the left, radio state on the right */
 	status_label = make_label(scr, "", &lv_font_montserrat_24, 6, 240);
@@ -351,6 +361,25 @@ static void refresh_radio_screen(void)
 	if (atomic_test_and_clear_bit(&requests, REQ_STATUS)) {
 		refresh_status_line();
 	}
+#ifdef CONFIG_APP_ADR
+	static atomic_val_t shown_adr = -1;
+	atomic_val_t adr = atomic_get(&adr_requests);
+
+	if (adr != shown_adr) {
+		shown_adr = adr;
+		if (adr) {
+			unsigned to_peer = (adr >> 4) & 0xf;
+			unsigned from_peer = adr & 0xf;
+
+			lv_label_set_text_fmt(adr_label, "TX rung %u   Request to peer %c   Heard %c",
+					      (unsigned)((adr >> 8) & 0xf),
+					      to_peer == ADR_REQUEST_NONE ? '-' : (int)('0' + to_peer),
+					      from_peer == ADR_REQUEST_NONE ? '-' : (int)('0' + from_peer));
+		} else {
+			lv_label_set_text(adr_label, "");
+		}
+	}
+#endif
 }
 
 static void refresh_timer_cb(lv_timer_t *timer)
@@ -441,3 +470,10 @@ void ui_set_rssi_snr(float rssi, float snr)
 	k_spin_unlock(&status_lock, key);
 	atomic_set_bit(&requests, REQ_STATUS);
 }
+
+#ifdef CONFIG_APP_ADR
+void ui_set_adr_requests(bool enabled, unsigned tx, unsigned to_peer, unsigned from_peer)
+{
+	atomic_set(&adr_requests, enabled ? 0x1000 | (tx << 8) | (to_peer << 4) | from_peer : 0);
+}
+#endif

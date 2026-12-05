@@ -28,6 +28,13 @@ void ui_show_message(const char *msg) { printf("UI message: %s\r\n", msg); }
 void ui_show_radio(const char *title, bool audio_ok) { printf("UI radio screen: '%s' audio_ok=%d\r\n", title, audio_ok); }
 void ui_set_tx_duration(int dur, unsigned interval) { (void)dur; (void)interval; }
 void ui_set_rssi_snr(float rssi, float snr) { (void)rssi; (void)snr; }
+void ui_set_adr_requests(bool enabled, unsigned tx, unsigned to_peer, unsigned from_peer)
+{
+	(void)enabled;
+	(void)tx;
+	(void)to_peer;
+	(void)from_peer;
+}
 
 static void ptt(int down)
 {
@@ -67,12 +74,27 @@ static void *script(void *arg)
 		app_post_cmd('A');
 		app_post_cmd('0' + (is_a ? rate : (rate + 1) % 8));
 	}
+	bool measure = manual_adr && strchr(flags, 'M') != NULL;
+
+	if (measure) {
+		app_post_cmd('0' + rate);
+		if (strchr(flags, 'I')) {
+			app_post_cmd('I');
+		}
+		if (strchr(flags, 'J')) {
+			app_post_cmd('J');
+		}
+	}
 	if (strchr(flags, 'T')) {
 		app_post_cmd('T');
 	}
 	usleep(700000);
 	t_ref = sim_now_us();
-	if (is_a) {
+	if (measure) {
+		at(is_a ? 0.4 : 0.1);
+		app_post_cmd(is_a ? 'G' : 'M');
+		at(d);
+	} else if (is_a) {
 		at(0.3); ptt(1);
 		at(0.3 + d); ptt(0);
 		at(2 * d + 3.2);
@@ -89,7 +111,9 @@ static void *script(void *arg)
 		at(d + 1.8); ptt(1);
 		at(2 * d + 1.8); ptt(0);
 	}
-	at(3 * d + 6.0);
+	if (!measure) {
+		at(3 * d + 6.0);
+	}
 	app_post_cmd('?');
 	usleep(300000);
 	printf("SIM %s: air_packets=%u air_bytes=%u tx_underflow_bytes=%u tx_aborts=%u rx_pkts=%u "

@@ -371,7 +371,7 @@ decoding before the first frame.
 
 | Byte | Layout |
 |------|--------|
-| 0 | Rung ID in bits 7–4, requested rung in bits 3–0. Manual mode sends `0xf` for no request. |
+| 0 | Rung ID in bits 7–4, requested rung in bits 3–0. Value `0xf` means no request. |
 | 1 | Announce in bit 7, end in bit 6, sequence number modulo 64 in bits 5–0. Announce has sequence zero. Stream sequencing starts at zero. On rung 0, even and odd sequence numbers identify the first and second halves of a frame. |
 | 2 | CRC-8 over bytes 0 and 1, polynomial `0x07`, initial value `0xa1` for format version 1, processed MSB first without a final XOR. |
 
@@ -826,6 +826,30 @@ and then the power value. Then, with test packets and the receive-only mode:
 *Exit:* required-SNR table measured for all eight rungs on this hardware; a
 transmit row and a range of attenuation fixed for phase 4, with the cable loss
 at least 20 dB under the measured radiated loss and the leak check passed.
+
+**Phase 3 implementation and initial antenna check.** Each RX_DONE queues its
+SNR and signal RSSI with the packet length. The gate uses the packet's reading
+for its final frame and the previous reading for earlier frames, starting
+with the announce. Both halves of a split frame must pass. The gate uses the
+provisional thresholds from section 4.4 without margin. The advertised
+request uses the over's minimum SNR with 3 dB margin and requests at least
+one rung slower if losses exceed 3% or the announce was the only valid
+packet. The TX rung remains the operator's selection.
+
+With antennas and default −5 dBm on both boards, the numbered packet test
+scored 200 of 200 packets in each direction at rung 0, with zero bad packets,
+duplicates or FIFO overflows. The simulator exercised the gate with a fade
+on rungs 0 and 3. A correctly gated split frame on rung 0 produced no
+corrupt frames passed or intact frames concealed. On rung 3 one corrupt
+early frame passed and two intact frames were concealed. These checks use
+strong reception on the boards and a synthetic fade on the host.
+
+The conducted sensitivity sweep, PA-row and pad-reference readings, and
+terminated-port leak checks remain open. The bench owner requires default
+−5 dBm or lower when an RF cable is connected. Establish the pad reference at
+the allowed power and record the terminated level only if it is above the
+noise floor. Agree on a separate terminated-port test if the default-power
+reading is too weak for the reference measurement.
 
 **Phase 4: close the loop.** Section 4.4, with a console command to pin the
 rung. Simulation: scripted SNR per direction and a loss curve per SF taken

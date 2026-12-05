@@ -545,6 +545,70 @@ static void set_tx_dbm_lr20xx(int8_t dbm)
 	ASSERT_LR20XX_RC( lr20xx_radio_common_set_tx_params(NULL, power_half_dbm, LR20XX_RADIO_COMMON_RAMP_48_US) );
 }
 
+#ifdef CONFIG_APP_ADR
+static const struct {
+    uint8_t row, mode, duty, slices;
+    int8_t power;
+} bench_pa[] = {
+    { 0, 0, 6, 7, CONFIG_APP_TX_DBM * 2 },
+    { 1, 0, 0, 0, -18 },
+    { 3, 3, 7, 7, -30 },
+    { 5, 1, 0, 0, -30 },
+    { 6, 0, 0, 0, -30 },
+    { 7, 3, 0, 2, -30 },
+    { 8, 3, 0, 0, -18 },
+    { 9, 3, 0, 0,  44 },
+};
+
+unsigned radio_bench_next_row(unsigned row)
+{
+    for (unsigned i = 1; i < sizeof(bench_pa) / sizeof(bench_pa[0]); i++) {
+        if (bench_pa[i].row > row) {
+            return bench_pa[i].row;
+        }
+    }
+    return 0;
+}
+
+/* Called in standby with the radio lock held. Restore the previous row after
+ * a partial command failure so the PA and power fields stay paired. */
+bool radio_bench_set_row(unsigned row)
+{
+    static unsigned current;
+
+    for (unsigned i = 0; i < sizeof(bench_pa) / sizeof(bench_pa[0]); i++) {
+        if (bench_pa[i].row != row) {
+            continue;
+        }
+        unsigned index = i;
+
+        for (unsigned attempt = 0; attempt < 2; attempt++) {
+            lr20xx_radio_common_pa_cfg_t cfg = {
+                .pa_sel = LR20XX_RADIO_COMMON_PA_SEL_LF,
+                .pa_lf_mode = bench_pa[index].mode,
+                .pa_lf_duty_cycle = bench_pa[index].duty,
+                .pa_lf_slices = bench_pa[index].slices,
+                .pa_hf_duty_cycle = 16,
+            };
+            lr20xx_status_t rc = lr20xx_radio_common_set_pa_cfg(NULL, &cfg);
+
+            if (rc == LR20XX_STATUS_OK) {
+                rc = lr20xx_radio_common_set_tx_params(
+                    NULL, bench_pa[index].power, index ? LR20XX_RADIO_COMMON_RAMP_32_US :
+                                                       LR20XX_RADIO_COMMON_RAMP_48_US);
+            }
+            if (rc == LR20XX_STATUS_OK) {
+                current = index;
+                return attempt == 0;
+            }
+            index = current;
+        }
+        break;
+    }
+    return false;
+}
+#endif
+
 int Send_lr20xx(uint8_t size/*, timestamp_t maxListenTime, timestamp_t channelFreeTime, int rssiThresh*/)
 {
 	last_pkt_params_len = 0;

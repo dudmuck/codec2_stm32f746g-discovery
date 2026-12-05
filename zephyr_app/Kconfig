@@ -46,6 +46,15 @@ config APP_ADR
 	depends on APP_MODEM_LORA
 	default y
 
+config APP_ADR_BENCH_TX_ROW
+	int "Boot ADR bench PA row"
+	depends on APP_ADR
+	range 0 9
+	default 0
+	help
+	  0 uses APP_TX_DBM with the normal PA configuration. Bench rows
+	  1, 3, 5, 6, 7, 8 and 9 use the settings in ADR_PLAN.md section 3.4.
+
 config APP_CODEC_STACK_SIZE
 	int "Stack size of the Opus encoder thread"
 	default 40960
