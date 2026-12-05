@@ -590,8 +590,15 @@ a second B → A over. The console read after the first test showed
 `rssi_signal_pkt` −42 dBm and SNR +15.75 dB on A, and −35 dBm and
 +14.75 dB on B. These are the last completed packets. The values were
 not captured during the specific failed over. Transmit power for the
-listening check was not independently verified. Repeat with both consoles
-captured to establish what A receives while B is keyed.
+listening check was not independently verified.
+
+After flashing the labeled −5 dBm images, the owner heard clear speech on
+A during a 16K B → A repeat with the antennas fitted. Both consoles were
+captured for the same over. A logged the receive stream start, completed
+packets and a normal end-of-stream timeout. Its last packet read
+`rssi_pkt` −41 dBm, `rssi_signal_pkt` −39 dBm and SNR +15.00 dB. The
+16K speech check has now passed in both directions. The cause of the
+earlier reverse audio failure was not established.
 
 The FIFO analyzer comparison remains open. Restore the default −5 dBm
 before hooking up the analyzer. Capture DIO8 with SCK, MOSI, MISO, NSS and
