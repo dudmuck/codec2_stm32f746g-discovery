@@ -582,13 +582,21 @@ their duration even when frame counts matched. In the console output,
 `overflow` in the test summary counts bytes from the next packet carried
 forward in the receive buffer.
 
-The touch selection, two-way speech listening and FIFO analyzer comparison
-await the owner. Use the terminated radiated setup at +22 dBm for the
-touch and listening check. Restore the default −5 dBm before hooking up
-the analyzer. Capture DIO8 with SCK, MOSI, MISO, NSS and BUSY during a
-numbered over. Include a TX threshold event, and on the receiving board
-include an RX threshold read and RX_DONE if the default-power link delivers
-a packet.
+**Owner listening check, 2026-12-05.** Both touchscreens accepted rate
+selection. With antennas fitted on both boards at 16K, speech from A was
+clear on B. From B, A played a squelch
+tail but no intelligible speech. The console read afterward showed
+`rssi_signal_pkt` −42 dBm and SNR +15.75 dB on A, and −35 dBm and
++14.75 dB on B. These are the last completed packets. The values were
+not captured during the specific failed over. Transmit power for the
+listening check was not independently verified. Repeat with both consoles
+captured to establish what A receives while B is keyed.
+
+The FIFO analyzer comparison remains open. Restore the default −5 dBm
+before hooking up the analyzer. Capture DIO8 with SCK, MOSI, MISO, NSS and
+BUSY during a numbered over. Include a TX threshold event, and on the
+receiving board include an RX threshold read and RX_DONE if the
+default-power link delivers a packet.
 
 **Phase 1: 48 kHz audio and switchable codecs, radio untouched.** Section 4.5.
 Add a loopback command that runs microphone to encoder to decoder to speaker
