@@ -902,6 +902,17 @@ CSV](docs/adr_phase3_cabled_per.csv) has the individual cells and scouting
 bursts. The candidate operating range is 0–32 dB on the LDA plus the fixed
 20 dB pad, pending the terminated-port reference and leak check.
 
+**Paired-SF readings.** At LDA 8 and 9.5 dB with A on row 8, SF5 gave
+median SNRs of −1.50 and −2.50 dB in its full cells. SF12 gave −2.25 and
+−3.50 dB at those same settings and received all 37 packets in each of
+its shorter comparison runs. SF12 read 0.75 to 1 dB lower in this range
+around the SF5 cliff.
+
+For the radiated-loss reference, the same cabled setup at nominal 80 dB
+was measured again with SF12 / 125 kHz, 16-byte packets, and both radios
+at default −5 dBm. The median signal RSSI was −90 dBm in both directions.
+Each receiver scored all 13 transmitted packets.
+
 **Audio gate at the cabled cliff.** One five-second numbered-frame over on
 each rung used the full measurement cell nearest 10% PER. The measured
 1% thresholds were active. No corrupt frames passed the gate in these
