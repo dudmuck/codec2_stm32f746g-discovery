@@ -942,6 +942,29 @@ The receiver saw the announce and end packet on all eight overs.
 | 6 | 27 | 250 | 12 | 0 | 230 |
 | 7 | 29.5 | 125 | 0 | 0 | 123 |
 
+**SMBV tie points.** The SMBV100A replayed 200 identical 16-byte LoRa
+packets per cell into Board B through the nominal 20 dB fixed pad.
+The measurements used 917.6 MHz and corrected the generator's RMS level
+by 4.36 dB for SF8 / 1000 kHz and 4.07 dB for SF7 / 500 kHz to estimate
+the level during each burst. Estimated input levels include the nominal
+pad value. Cable loss and pad error remain part of the absolute uncertainty.
+Both profiles first scored 200 of 200 packets at an estimated −90 dBm.
+
+| Profile | Last zero-error cell | Cells bracketing 1% PER | 1% input estimate | Earlier 1% at 915 MHz |
+|---------|----------------------|-------------------------|------------------:|----------------------:|
+| SF8 / 1000 kHz | −119.0 dBm, 200/200 | −119.5 dBm, 199/200 and −120.0 dBm, 195/200 | −119.63 dBm | −118.6 dBm |
+| SF7 / 500 kHz | −119.5 dBm, 200/200 | −119.5 dBm, 200/200 and −120.0 dBm, 196/200 | −119.75 dBm | −119.7 dBm |
+
+SF8 observed 25% PER at −120.5 dBm. SF7 observed 13.5% at the same
+estimated level. The 1% tie points are about 1.0 dB and 0.1 dB below the
+earlier measurements, respectively. The eight-rung thresholds use the
+full-length, two-board cabled measurements above.
+
+Phase 3 is complete. The SNR table covers every rung. The bench uses PA
+row 8 and a nominal 20–52 dB path, with 66 dB of separation from the
+measured radiated loss at maximum attenuation. The terminated leak check
+passed in both directions.
+
 **Phase 4: close the loop.** Section 4.4, with a console command to pin the
 rung. Simulation: scripted SNR per direction and a loss curve per SF taken
 from the policy's own table (4.4); scenarios
