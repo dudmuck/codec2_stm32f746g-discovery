@@ -899,8 +899,8 @@ target. The firmware rounds the 1% fit toward stronger SNR to the nearest
 quarter dB. The 10% fit indicates where the measured cells bracket that
 error rate. The decimal places describe the interpolation. The [bench
 CSV](docs/adr_phase3_cabled_per.csv) has the individual cells and scouting
-bursts. The candidate operating range is 0–32 dB on the LDA plus the fixed
-20 dB pad, pending the terminated-port reference and leak check.
+bursts. Use PA row 8 and 0–32 dB on the LDA plus the fixed 20 dB pad for
+the Phase 4 cabled bench.
 
 **Paired-SF readings.** At LDA 8 and 9.5 dB with A on row 8, SF5 gave
 median SNRs of −1.50 and −2.50 dB in its full cells. SF12 gave −2.25 and
@@ -912,6 +912,17 @@ For the radiated-loss reference, the same cabled setup at nominal 80 dB
 was measured again with SF12 / 125 kHz, 16-byte packets, and both radios
 at default −5 dBm. The median signal RSSI was −90 dBm in both directions.
 Each receiver scored all 13 transmitted packets.
+
+With the cable removed and a 50 Ω terminator fitted directly to each
+shield, the same profile and transmit power produced a median signal
+RSSI of −128 dBm in both directions. A → B measured −11.25 dB median SNR
+and B → A measured −10.75 dB. Each receiver scored all 13 transmitted
+packets. The estimated radiated loss was 118 dB in both directions, based
+on the nominal 80 dB conducted reference plus the measured 38 dB signal
+difference. The cable range of 20–52 dB is 66 dB below that loss at maximum
+attenuation. With the ports still terminated, each board sent 200 packets
+on row 8 at rung 7. Neither receiver reported a completed packet. Both
+boards were returned to default −5 dBm after the check.
 
 **Audio gate at the cabled cliff.** One five-second numbered-frame over on
 each rung used the full measurement cell nearest 10% PER. The measured
