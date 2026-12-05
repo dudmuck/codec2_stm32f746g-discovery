@@ -1,0 +1,22 @@
+[1mLR2021 logic analyzer hookup: empty XIAO socket on the LR2021 expansion board, front view (USB-C end up)[0m
+[1;34mBoard A: CH0–CH5[0m   [1;35mBoard B: CH8–CH13[0m   same signal order and lead colours   one board only: CH0–CH5
+
+[90mLead    A    B     Signal               Pin GPIO    [0m┌─[USB-C]─┐[90m   GPIO  Pin Signal     A    B     Lead[0m
+[92mGreen  [0m [92mCH5 [0m [92mCH13 [0m [1mLR2021 DIO8 / IRQ   [0m [1mD0 [0m P1.04 [92m●[0m │         │ [1m○[0m       [1m5V [0m live supply: keep hooks and leads off
+[93mYellow [0m [93mCH4 [0m [93mCH12 [0m [1mLR2021 BUSY         [0m [1mD1 [0m P1.05 [93m●[0m │         │ [30;47m●[0m       [1mGND[0m [1mGround    [0m [30;47mGND [0m [30;47mGND  [0m [30;47mBlack[0m
+[90m                   LR2021 NRESET        D2  P1.06 ○[0m │  XIAO   │ [1m○[0m       [1m3V3[0m live supply: keep hooks and leads off
+[38;5;208mOrange [0m [38;5;208mCH3 [0m [38;5;208mCH11 [0m [1mSPI NSS / CS        [0m [1mD3 [0m P1.07 [38;5;208m●[0m │ socket  │ [91m●[0m P2.02 [1mD10[0m [1mSPI MOSI  [0m [91mCH2 [0m [91mCH10 [0m [91mRed[0m
+[90m                   OLED SDA             D4  P1.10 ○[0m │ (empty) │ [38;5;94m●[0m P2.04 [1mD9 [0m [1mSPI MISO  [0m [38;5;94mCH1 [0m [38;5;94mCH9  [0m [38;5;94mBrown[0m
+[90m                   OLED SCL             D5  P1.11 ○[0m │         │ [97;40m●[0m P2.01 [1mD8 [0m [1mSPI SCK   [0m [97;40mCH0 [0m [97;40mCH8  [0m [97;40mWhite[0m
+[90m                   LR2021 DIO7 (TXTRG)  D6  P2.08 ○[0m │         │ [90m○ P2.07 D7  LR2021 DIO11 (unused)[0m
+                                                    └─────────┘
+
+[1mAs fitted on the expansion board (top side):[0m the socket lies on its side, USB-C end toward the board edge.
+
+  edge ┊   5V   GND  3V3  D10  D9   D8   D7
+  ┌────┊    [1m○[0m    [30;47m●[0m    [1m○[0m    [91m●[0m    [38;5;94m●[0m    [97;40m●[0m    [90m□[0m
+  │USB ┊                                 (square pads: D7, D0)
+  └────┊    [92m■[0m    [93m●[0m    [90m○[0m    [38;5;208m●[0m    [90m○[0m    [90m○[0m    [90m○[0m
+       ┊   D0   D1   D2   D3   D4   D5   D6
+
+[1mGround:[0m one black lead per board, to that board's GND pin.   [1m5V, 3V3:[0m live, keep hooks off.   CH6–7 and CH14–15 free.

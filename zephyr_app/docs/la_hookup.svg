@@ -1,0 +1,269 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif">
+<rect width="1600" height="1120" fill="#ffffff"/>
+<text x="800.0" y="66" font-size="42" font-weight="bold" fill="#333" text-anchor="middle">LR2021 Logic Analyzer Hookup</text>
+<text x="800.0" y="102" font-size="19" fill="#555" text-anchor="middle">Empty XIAO socket on the LR2021 expansion board · front view, USB-C end up · analyzer: DreamSourceLab U3Pro</text>
+<rect x="230" y="128" width="1140" height="46" rx="23" fill="#f3f5f8" stroke="#d5d9de"/>
+<text x="800.0" y="158" font-size="19" fill="#333" text-anchor="middle"><tspan font-weight="bold" fill="#1f4e8c">Board A: CH0–CH5</tspan><tspan>   ·   </tspan><tspan font-weight="bold" fill="#6b3fa0">Board B: CH8–CH13</tspan><tspan>   ·   same signal order and lead colours   ·   one board only: CH0–CH5</tspan></text>
+<text x="601.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">Pin</text>
+<text x="529.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">GPIO</text>
+<text x="381.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">Signal</text>
+<text x="161.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">Board A</text>
+<text x="236.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">Board B</text>
+<text x="75.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">Lead</text>
+<text x="999.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">Pin</text>
+<text x="1071.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">GPIO</text>
+<text x="1219.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">Signal</text>
+<text x="1364.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">Board A</text>
+<text x="1439.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">Board B</text>
+<text x="1525.0" y="280" font-size="14" font-weight="bold" fill="#8a9099" text-anchor="middle">Lead</text>
+<rect x="660" y="250" width="280" height="410" rx="42" fill="#141414"/>
+<rect x="730" y="205" width="140" height="92" rx="10" fill="#dcdcdc" stroke="#b5b5b5" stroke-width="2"/>
+<rect x="752" y="258" width="96" height="22" rx="11" fill="#9e9e9e"/>
+<text x="800" y="236" font-size="15" font-weight="bold" fill="#666" text-anchor="middle">USB-C</text>
+<text x="800" y="430" font-size="30" font-weight="bold" fill="#ffffff" text-anchor="middle">XIAO</text>
+<text x="800" y="462" font-size="19" fill="#d0d0d0" text-anchor="middle">socket</text>
+<text x="800" y="490" font-size="16" fill="#9a9a9a" text-anchor="middle">leave empty</text>
+<circle cx="682" cy="310" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="682" cy="310" r="6" fill="#141414"/>
+<circle cx="682" cy="362" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="682" cy="362" r="6" fill="#141414"/>
+<circle cx="682" cy="414" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="682" cy="414" r="6" fill="#141414"/>
+<circle cx="682" cy="466" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="682" cy="466" r="6" fill="#141414"/>
+<circle cx="682" cy="518" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="682" cy="518" r="6" fill="#141414"/>
+<circle cx="682" cy="570" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="682" cy="570" r="6" fill="#141414"/>
+<circle cx="682" cy="622" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="682" cy="622" r="6" fill="#141414"/>
+<circle cx="918" cy="310" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="918" cy="310" r="6" fill="#141414"/>
+<circle cx="918" cy="362" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="918" cy="362" r="6" fill="#141414"/>
+<circle cx="918" cy="414" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="918" cy="414" r="6" fill="#141414"/>
+<circle cx="918" cy="466" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="918" cy="466" r="6" fill="#141414"/>
+<circle cx="918" cy="518" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="918" cy="518" r="6" fill="#141414"/>
+<circle cx="918" cy="570" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="918" cy="570" r="6" fill="#141414"/>
+<circle cx="918" cy="622" r="14" fill="#f2c230" stroke="#c99a12" stroke-width="2"/>
+<circle cx="918" cy="622" r="6" fill="#141414"/>
+<line x1="630" y1="310" x2="668" y2="310" stroke="#333" stroke-width="9" stroke-linecap="round"/>
+<line x1="630" y1="310" x2="668" y2="310" stroke="#2e9e44" stroke-width="5" stroke-linecap="round"/>
+<rect x="572.0" y="291.0" width="58" height="38" rx="4" fill="#2e3a46"/>
+<text x="601.0" y="315.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">D0</text>
+<rect x="491.0" y="291.0" width="76" height="38" rx="4" fill="#93a3b5"/>
+<text x="529.0" y="315.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">P1.04</text>
+<rect x="276.0" y="291.0" width="210" height="38" rx="4" fill="#ffffff" stroke="#2e3a46" stroke-width="1.5"/>
+<text x="381.0" y="315.8" font-size="16" font-weight="bold" fill="#1d1d1d" text-anchor="middle">LR2021 DIO8 / IRQ</text>
+<rect x="126.0" y="291.0" width="70" height="38" rx="4" fill="#1f4e8c"/>
+<text x="161.0" y="315.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH5</text>
+<rect x="201.0" y="291.0" width="70" height="38" rx="4" fill="#6b3fa0"/>
+<text x="236.0" y="315.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH13</text>
+<rect x="29.0" y="291.0" width="92" height="38" rx="4" fill="#2e9e44" stroke="#333" stroke-width="1.5"/>
+<text x="75.0" y="315.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">Green</text>
+<line x1="630" y1="362" x2="668" y2="362" stroke="#333" stroke-width="9" stroke-linecap="round"/>
+<line x1="630" y1="362" x2="668" y2="362" stroke="#ffd600" stroke-width="5" stroke-linecap="round"/>
+<rect x="572.0" y="343.0" width="58" height="38" rx="4" fill="#2e3a46"/>
+<text x="601.0" y="367.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">D1</text>
+<rect x="491.0" y="343.0" width="76" height="38" rx="4" fill="#93a3b5"/>
+<text x="529.0" y="367.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">P1.05</text>
+<rect x="276.0" y="343.0" width="210" height="38" rx="4" fill="#ffffff" stroke="#2e3a46" stroke-width="1.5"/>
+<text x="381.0" y="367.8" font-size="16" font-weight="bold" fill="#1d1d1d" text-anchor="middle">LR2021 BUSY</text>
+<rect x="126.0" y="343.0" width="70" height="38" rx="4" fill="#1f4e8c"/>
+<text x="161.0" y="367.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH4</text>
+<rect x="201.0" y="343.0" width="70" height="38" rx="4" fill="#6b3fa0"/>
+<text x="236.0" y="367.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH12</text>
+<rect x="29.0" y="343.0" width="92" height="38" rx="4" fill="#ffd600" stroke="#333" stroke-width="1.5"/>
+<text x="75.0" y="367.8" font-size="16" font-weight="bold" fill="#1d1d1d" text-anchor="middle">Yellow</text>
+<line x1="630" y1="414" x2="668" y2="414" stroke="#b8bec5" stroke-width="2"/>
+<rect x="572.0" y="395.0" width="58" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="601.0" y="419.8" font-size="16" font-weight="bold" fill="#9aa1a9" text-anchor="middle">D2</text>
+<rect x="491.0" y="395.0" width="76" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="529.0" y="419.8" font-size="16" font-weight="normal" fill="#9aa1a9" text-anchor="middle">P1.06</text>
+<rect x="276.0" y="395.0" width="210" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="381.0" y="419.8" font-size="16" font-weight="normal" fill="#9aa1a9" text-anchor="middle">LR2021 NRESET</text>
+<rect x="29.0" y="395.0" width="242" height="38" rx="4" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="150.0" y="419.8" font-size="16" font-weight="normal" font-style="italic" fill="#9aa1a9" text-anchor="middle">not probed</text>
+<line x1="630" y1="466" x2="668" y2="466" stroke="#333" stroke-width="9" stroke-linecap="round"/>
+<line x1="630" y1="466" x2="668" y2="466" stroke="#ff8c1a" stroke-width="5" stroke-linecap="round"/>
+<rect x="572.0" y="447.0" width="58" height="38" rx="4" fill="#2e3a46"/>
+<text x="601.0" y="471.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">D3</text>
+<rect x="491.0" y="447.0" width="76" height="38" rx="4" fill="#93a3b5"/>
+<text x="529.0" y="471.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">P1.07</text>
+<rect x="276.0" y="447.0" width="210" height="38" rx="4" fill="#ffffff" stroke="#2e3a46" stroke-width="1.5"/>
+<text x="381.0" y="471.8" font-size="16" font-weight="bold" fill="#1d1d1d" text-anchor="middle">SPI NSS / CS</text>
+<rect x="126.0" y="447.0" width="70" height="38" rx="4" fill="#1f4e8c"/>
+<text x="161.0" y="471.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH3</text>
+<rect x="201.0" y="447.0" width="70" height="38" rx="4" fill="#6b3fa0"/>
+<text x="236.0" y="471.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH11</text>
+<rect x="29.0" y="447.0" width="92" height="38" rx="4" fill="#ff8c1a" stroke="#333" stroke-width="1.5"/>
+<text x="75.0" y="471.8" font-size="16" font-weight="bold" fill="#1d1d1d" text-anchor="middle">Orange</text>
+<line x1="630" y1="518" x2="668" y2="518" stroke="#b8bec5" stroke-width="2"/>
+<rect x="572.0" y="499.0" width="58" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="601.0" y="523.8" font-size="16" font-weight="bold" fill="#9aa1a9" text-anchor="middle">D4</text>
+<rect x="491.0" y="499.0" width="76" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="529.0" y="523.8" font-size="16" font-weight="normal" fill="#9aa1a9" text-anchor="middle">P1.10</text>
+<rect x="276.0" y="499.0" width="210" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="381.0" y="523.8" font-size="16" font-weight="normal" fill="#9aa1a9" text-anchor="middle">OLED SDA</text>
+<rect x="29.0" y="499.0" width="242" height="38" rx="4" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="150.0" y="523.8" font-size="16" font-weight="normal" font-style="italic" fill="#9aa1a9" text-anchor="middle">not probed</text>
+<line x1="630" y1="570" x2="668" y2="570" stroke="#b8bec5" stroke-width="2"/>
+<rect x="572.0" y="551.0" width="58" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="601.0" y="575.8" font-size="16" font-weight="bold" fill="#9aa1a9" text-anchor="middle">D5</text>
+<rect x="491.0" y="551.0" width="76" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="529.0" y="575.8" font-size="16" font-weight="normal" fill="#9aa1a9" text-anchor="middle">P1.11</text>
+<rect x="276.0" y="551.0" width="210" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="381.0" y="575.8" font-size="16" font-weight="normal" fill="#9aa1a9" text-anchor="middle">OLED SCL</text>
+<rect x="29.0" y="551.0" width="242" height="38" rx="4" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="150.0" y="575.8" font-size="16" font-weight="normal" font-style="italic" fill="#9aa1a9" text-anchor="middle">not probed</text>
+<line x1="630" y1="622" x2="668" y2="622" stroke="#b8bec5" stroke-width="2"/>
+<rect x="572.0" y="603.0" width="58" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="601.0" y="627.8" font-size="16" font-weight="bold" fill="#9aa1a9" text-anchor="middle">D6</text>
+<rect x="491.0" y="603.0" width="76" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="529.0" y="627.8" font-size="16" font-weight="normal" fill="#9aa1a9" text-anchor="middle">P2.08</text>
+<rect x="276.0" y="603.0" width="210" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="381.0" y="627.8" font-size="16" font-weight="normal" fill="#9aa1a9" text-anchor="middle">LR2021 DIO7 (TXTRG)</text>
+<rect x="29.0" y="603.0" width="242" height="38" rx="4" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="150.0" y="627.8" font-size="16" font-weight="normal" font-style="italic" fill="#9aa1a9" text-anchor="middle">not probed</text>
+<line x1="970" y1="310" x2="932" y2="310" stroke="#b8bec5" stroke-width="2"/>
+<rect x="970.0" y="291.0" width="58" height="38" rx="4" fill="#e53935"/>
+<text x="999.0" y="315.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">5V</text>
+<rect x="1033.0" y="291.0" width="538" height="38" rx="4" fill="#fdecea" stroke="#f3b6b3" stroke-width="1.5"/>
+<text x="1302.0" y="315.8" font-size="16" font-weight="bold" fill="#e53935" text-anchor="middle">live supply: keep hooks and leads off</text>
+<line x1="970" y1="362" x2="932" y2="362" stroke="#333" stroke-width="9" stroke-linecap="round"/>
+<line x1="970" y1="362" x2="932" y2="362" stroke="#141414" stroke-width="5" stroke-linecap="round"/>
+<rect x="970.0" y="343.0" width="58" height="38" rx="4" fill="#141414"/>
+<text x="999.0" y="367.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">GND</text>
+<rect x="1033.0" y="343.0" width="291" height="38" rx="4" fill="#ffffff" stroke="#2e3a46" stroke-width="1.5"/>
+<text x="1178.5" y="367.8" font-size="16" font-weight="bold" fill="#1d1d1d" text-anchor="middle">Ground, one lead per board</text>
+<rect x="1329.0" y="343.0" width="70" height="38" rx="4" fill="#1f4e8c"/>
+<text x="1364.0" y="367.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">GND</text>
+<rect x="1404.0" y="343.0" width="70" height="38" rx="4" fill="#6b3fa0"/>
+<text x="1439.0" y="367.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">GND</text>
+<rect x="1479.0" y="343.0" width="92" height="38" rx="4" fill="#141414" stroke="#333" stroke-width="1.5"/>
+<text x="1525.0" y="367.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">Black</text>
+<line x1="970" y1="414" x2="932" y2="414" stroke="#b8bec5" stroke-width="2"/>
+<rect x="970.0" y="395.0" width="58" height="38" rx="4" fill="#e53935"/>
+<text x="999.0" y="419.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">3V3</text>
+<rect x="1033.0" y="395.0" width="538" height="38" rx="4" fill="#fdecea" stroke="#f3b6b3" stroke-width="1.5"/>
+<text x="1302.0" y="419.8" font-size="16" font-weight="bold" fill="#e53935" text-anchor="middle">live supply: keep hooks and leads off</text>
+<line x1="970" y1="466" x2="932" y2="466" stroke="#333" stroke-width="9" stroke-linecap="round"/>
+<line x1="970" y1="466" x2="932" y2="466" stroke="#e53935" stroke-width="5" stroke-linecap="round"/>
+<rect x="970.0" y="447.0" width="58" height="38" rx="4" fill="#2e3a46"/>
+<text x="999.0" y="471.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">D10</text>
+<rect x="1033.0" y="447.0" width="76" height="38" rx="4" fill="#93a3b5"/>
+<text x="1071.0" y="471.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">P2.02</text>
+<rect x="1114.0" y="447.0" width="210" height="38" rx="4" fill="#ffffff" stroke="#2e3a46" stroke-width="1.5"/>
+<text x="1219.0" y="471.8" font-size="16" font-weight="bold" fill="#1d1d1d" text-anchor="middle">SPI MOSI</text>
+<rect x="1329.0" y="447.0" width="70" height="38" rx="4" fill="#1f4e8c"/>
+<text x="1364.0" y="471.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH2</text>
+<rect x="1404.0" y="447.0" width="70" height="38" rx="4" fill="#6b3fa0"/>
+<text x="1439.0" y="471.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH10</text>
+<rect x="1479.0" y="447.0" width="92" height="38" rx="4" fill="#e53935" stroke="#333" stroke-width="1.5"/>
+<text x="1525.0" y="471.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">Red</text>
+<line x1="970" y1="518" x2="932" y2="518" stroke="#333" stroke-width="9" stroke-linecap="round"/>
+<line x1="970" y1="518" x2="932" y2="518" stroke="#8b4a1c" stroke-width="5" stroke-linecap="round"/>
+<rect x="970.0" y="499.0" width="58" height="38" rx="4" fill="#2e3a46"/>
+<text x="999.0" y="523.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">D9</text>
+<rect x="1033.0" y="499.0" width="76" height="38" rx="4" fill="#93a3b5"/>
+<text x="1071.0" y="523.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">P2.04</text>
+<rect x="1114.0" y="499.0" width="210" height="38" rx="4" fill="#ffffff" stroke="#2e3a46" stroke-width="1.5"/>
+<text x="1219.0" y="523.8" font-size="16" font-weight="bold" fill="#1d1d1d" text-anchor="middle">SPI MISO</text>
+<rect x="1329.0" y="499.0" width="70" height="38" rx="4" fill="#1f4e8c"/>
+<text x="1364.0" y="523.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH1</text>
+<rect x="1404.0" y="499.0" width="70" height="38" rx="4" fill="#6b3fa0"/>
+<text x="1439.0" y="523.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH9</text>
+<rect x="1479.0" y="499.0" width="92" height="38" rx="4" fill="#8b4a1c" stroke="#333" stroke-width="1.5"/>
+<text x="1525.0" y="523.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">Brown</text>
+<line x1="970" y1="570" x2="932" y2="570" stroke="#333" stroke-width="9" stroke-linecap="round"/>
+<line x1="970" y1="570" x2="932" y2="570" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+<rect x="970.0" y="551.0" width="58" height="38" rx="4" fill="#2e3a46"/>
+<text x="999.0" y="575.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">D8</text>
+<rect x="1033.0" y="551.0" width="76" height="38" rx="4" fill="#93a3b5"/>
+<text x="1071.0" y="575.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">P2.01</text>
+<rect x="1114.0" y="551.0" width="210" height="38" rx="4" fill="#ffffff" stroke="#2e3a46" stroke-width="1.5"/>
+<text x="1219.0" y="575.8" font-size="16" font-weight="bold" fill="#1d1d1d" text-anchor="middle">SPI SCK</text>
+<rect x="1329.0" y="551.0" width="70" height="38" rx="4" fill="#1f4e8c"/>
+<text x="1364.0" y="575.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH0</text>
+<rect x="1404.0" y="551.0" width="70" height="38" rx="4" fill="#6b3fa0"/>
+<text x="1439.0" y="575.8" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">CH8</text>
+<rect x="1479.0" y="551.0" width="92" height="38" rx="4" fill="#ffffff" stroke="#333" stroke-width="1.5"/>
+<text x="1525.0" y="575.8" font-size="16" font-weight="bold" fill="#1d1d1d" text-anchor="middle">White</text>
+<line x1="970" y1="622" x2="932" y2="622" stroke="#b8bec5" stroke-width="2"/>
+<rect x="970.0" y="603.0" width="58" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="999.0" y="627.8" font-size="16" font-weight="bold" fill="#9aa1a9" text-anchor="middle">D7</text>
+<rect x="1033.0" y="603.0" width="76" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="1071.0" y="627.8" font-size="16" font-weight="normal" fill="#9aa1a9" text-anchor="middle">P2.07</text>
+<rect x="1114.0" y="603.0" width="210" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="1219.0" y="627.8" font-size="16" font-weight="normal" fill="#9aa1a9" text-anchor="middle">LR2021 DIO11 (unused)</text>
+<rect x="1329.0" y="603.0" width="242" height="38" rx="4" fill="#ffffff" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="1450.0" y="627.8" font-size="16" font-weight="normal" font-style="italic" fill="#9aa1a9" text-anchor="middle">not probed</text>
+<text x="800.0" y="730" font-size="20" font-weight="bold" fill="#333" text-anchor="middle">As fitted on the expansion board (top side)</text>
+<text x="800.0" y="756" font-size="16" fill="#555" text-anchor="middle">The socket lies on its side with the USB-C end toward the board edge. The pin names are printed on the silkscreen.</text>
+<rect x="555" y="834" width="490" height="144" rx="12" fill="#fafafa" stroke="#2e3a46" stroke-width="2"/>
+<rect x="505" y="874" width="56" height="64" rx="6" fill="#dcdcdc" stroke="#b5b5b5" stroke-width="2"/>
+<text x="533" y="906.0" font-size="13" font-weight="bold" fill="#666" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 533 906.0)">USB-C</text>
+<text x="497" y="1012" font-size="14" fill="#8a9099" text-anchor="middle">board edge</text>
+<line x1="497" y1="820" x2="497" y2="992" stroke="#8a9099" stroke-width="2" stroke-dasharray="6 5"/>
+<circle cx="590" cy="870" r="14" fill="#fdecea" stroke="#e53935" stroke-width="2.5"/>
+<text x="590" y="824" font-size="16" font-weight="bold" fill="#e53935" text-anchor="middle">5V</text>
+<circle cx="660" cy="870" r="14" fill="#141414" stroke="#333" stroke-width="2.5"/>
+<text x="660" y="824" font-size="16" font-weight="bold" fill="#333" text-anchor="middle">GND</text>
+<circle cx="730" cy="870" r="14" fill="#fdecea" stroke="#e53935" stroke-width="2.5"/>
+<text x="730" y="824" font-size="16" font-weight="bold" fill="#e53935" text-anchor="middle">3V3</text>
+<circle cx="800" cy="870" r="14" fill="#e53935" stroke="#333" stroke-width="2.5"/>
+<text x="800" y="824" font-size="16" font-weight="bold" fill="#333" text-anchor="middle">D10</text>
+<text x="800" y="802" font-size="14" font-weight="bold" fill="#555" text-anchor="middle"><tspan fill="#1f4e8c">2</tspan><tspan>/</tspan><tspan fill="#6b3fa0">10</tspan></text>
+<circle cx="870" cy="870" r="14" fill="#8b4a1c" stroke="#333" stroke-width="2.5"/>
+<text x="870" y="824" font-size="16" font-weight="bold" fill="#333" text-anchor="middle">D9</text>
+<text x="870" y="802" font-size="14" font-weight="bold" fill="#555" text-anchor="middle"><tspan fill="#1f4e8c">1</tspan><tspan>/</tspan><tspan fill="#6b3fa0">9</tspan></text>
+<circle cx="940" cy="870" r="14" fill="#ffffff" stroke="#333" stroke-width="2.5"/>
+<text x="940" y="824" font-size="16" font-weight="bold" fill="#333" text-anchor="middle">D8</text>
+<text x="940" y="802" font-size="14" font-weight="bold" fill="#555" text-anchor="middle"><tspan fill="#1f4e8c">0</tspan><tspan>/</tspan><tspan fill="#6b3fa0">8</tspan></text>
+<rect x="996" y="856" width="28" height="28" rx="3" fill="#ffffff" stroke="#b8bec5" stroke-width="2.5"/>
+<text x="1010" y="824" font-size="16" font-weight="bold" fill="#9aa1a9" text-anchor="middle">D7</text>
+<rect x="576" y="928" width="28" height="28" rx="3" fill="#2e9e44" stroke="#333" stroke-width="2.5"/>
+<text x="590" y="1002" font-size="16" font-weight="bold" fill="#333" text-anchor="middle">D0</text>
+<text x="590" y="1024" font-size="14" font-weight="bold" fill="#555" text-anchor="middle"><tspan fill="#1f4e8c">5</tspan><tspan>/</tspan><tspan fill="#6b3fa0">13</tspan></text>
+<circle cx="660" cy="942" r="14" fill="#ffd600" stroke="#333" stroke-width="2.5"/>
+<text x="660" y="1002" font-size="16" font-weight="bold" fill="#333" text-anchor="middle">D1</text>
+<text x="660" y="1024" font-size="14" font-weight="bold" fill="#555" text-anchor="middle"><tspan fill="#1f4e8c">4</tspan><tspan>/</tspan><tspan fill="#6b3fa0">12</tspan></text>
+<circle cx="730" cy="942" r="14" fill="#ffffff" stroke="#b8bec5" stroke-width="2.5"/>
+<text x="730" y="1002" font-size="16" font-weight="bold" fill="#9aa1a9" text-anchor="middle">D2</text>
+<circle cx="800" cy="942" r="14" fill="#ff8c1a" stroke="#333" stroke-width="2.5"/>
+<text x="800" y="1002" font-size="16" font-weight="bold" fill="#333" text-anchor="middle">D3</text>
+<text x="800" y="1024" font-size="14" font-weight="bold" fill="#555" text-anchor="middle"><tspan fill="#1f4e8c">3</tspan><tspan>/</tspan><tspan fill="#6b3fa0">11</tspan></text>
+<circle cx="870" cy="942" r="14" fill="#ffffff" stroke="#b8bec5" stroke-width="2.5"/>
+<text x="870" y="1002" font-size="16" font-weight="bold" fill="#9aa1a9" text-anchor="middle">D4</text>
+<circle cx="940" cy="942" r="14" fill="#ffffff" stroke="#b8bec5" stroke-width="2.5"/>
+<text x="940" y="1002" font-size="16" font-weight="bold" fill="#9aa1a9" text-anchor="middle">D5</text>
+<circle cx="1010" cy="942" r="14" fill="#ffffff" stroke="#b8bec5" stroke-width="2.5"/>
+<text x="1010" y="1002" font-size="16" font-weight="bold" fill="#9aa1a9" text-anchor="middle">D6</text>
+<text x="40" y="822" font-size="16" fill="#333"><tspan font-weight="bold">Ground:</tspan> one black lead per board,</text>
+<text x="40" y="849" font-size="16" fill="#333"><tspan font-weight="bold"></tspan> to that board's GND pin.</text>
+<text x="40" y="876" font-size="16" fill="#333"><tspan font-weight="bold">Power:</tspan> 5V and 3V3 are live.</text>
+<text x="40" y="903" font-size="16" fill="#333"><tspan font-weight="bold"></tspan> Keep hooks and lead tips off them.</text>
+<text x="40" y="930" font-size="16" fill="#333"><tspan font-weight="bold">Small numbers:</tspan> Board A / B channel.</text>
+<text x="40" y="957" font-size="16" fill="#333"><tspan font-weight="bold">Free:</tspan> CH6–7 and CH14–15.</text>
+<text x="1560" y="822" font-size="15" fill="#8a9099" text-anchor="end">Checked against the expansion board</text>
+<text x="1560" y="849" font-size="15" fill="#8a9099" text-anchor="end">schematic (PCB_E758V03A) and</text>
+<text x="1560" y="876" font-size="15" fill="#8a9099" text-anchor="end">boards/stm32f746g_disco.overlay.</text>
+<rect x="370.0" y="1059.0" width="70" height="38" rx="4" fill="#2e3a46"/>
+<text x="405.0" y="1083.4" font-size="15" font-weight="bold" fill="#fff" text-anchor="middle">Pin</text>
+<rect x="450.0" y="1059.0" width="80" height="38" rx="4" fill="#93a3b5"/>
+<text x="490.0" y="1083.4" font-size="15" font-weight="bold" fill="#fff" text-anchor="middle">GPIO</text>
+<rect x="540.0" y="1059.0" width="170" height="38" rx="4" fill="#1f4e8c"/>
+<text x="625.0" y="1083.4" font-size="15" font-weight="bold" fill="#fff" text-anchor="middle">Board A channel</text>
+<rect x="720.0" y="1059.0" width="170" height="38" rx="4" fill="#6b3fa0"/>
+<text x="805.0" y="1083.4" font-size="15" font-weight="bold" fill="#fff" text-anchor="middle">Board B channel</text>
+<rect x="900.0" y="1059.0" width="90" height="38" rx="4" fill="#e53935"/>
+<text x="945.0" y="1083.4" font-size="15" font-weight="bold" fill="#fff" text-anchor="middle">Power</text>
+<rect x="1000.0" y="1059.0" width="90" height="38" rx="4" fill="#141414"/>
+<text x="1045.0" y="1083.4" font-size="15" font-weight="bold" fill="#fff" text-anchor="middle">Ground</text>
+<rect x="1100.0" y="1059.0" width="130" height="38" rx="4" fill="#eceff2" stroke="#d5d9de" stroke-width="1.5"/>
+<text x="1165.0" y="1083.4" font-size="15" font-weight="bold" fill="#9aa1a9" text-anchor="middle">Not probed</text>
+</svg>
