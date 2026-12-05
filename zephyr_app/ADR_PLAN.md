@@ -715,8 +715,9 @@ maximum encoded bandwidths as before, with a single 48 kHz encoder and
 decoder. In local loopback, `L` starts or stops the test and `n` changes
 profile at a frame boundary. Codec2 runs at 8 kHz using the submodule's
 sample-rate converters. The existing Opus speed option is now on by
-default. Loopback Opus complexity is 2 at 64K, 3 at 12K/16K/24K, and 5 at
-6K/48K. Codec2 uses the submodule's STM32 single-precision compiler flags.
+default. In the initial room-audio sweep, Opus complexity was 2 at 64K,
+3 at 12K/16K/24K, and 5 at 6K/48K. Codec2 uses the submodule's STM32
+single-precision compiler flags.
 
 Board A ran each profile for about 2.4 seconds with room audio. It reported
 zero capture overruns, playback starvation and discarded frames. Maxima
@@ -748,8 +749,31 @@ bytes. This matches the fixed-rate fragment-loss symptom captured in
 Phase 0. A ten-second 96K repeat passed both ways at 166/166 frames with
 no errors. The radio path and framing were unchanged in Phase 1.
 
-Phase 1 is still open for listening to speech across codec switches.
-Phase 2 has not started.
+**Phase 1 listening and exit.** The owner heard their speech on Board A
+through the codec sweep, including the transition to Codec2, and reported
+no clicks or gaps. The initial speech sweep exceeded the 48K budget
+(29.14 ms combined) and logged two capture overruns at 64K. The two
+loopback profiles were retuned to Opus complexity 3 at 48K and 1 at 64K.
+The repeat used those profiles with the owner at the bench. The table
+combines the two tuned retests with the other six profiles from the speech
+sweep. All reported zero capture overruns, playback starvation and
+discarded frames. The largest measured total was 58.5 % of the frame
+duration. The fixed-rate tests are recorded above.
+
+| Profile | Frames | Max encode (ms) | Max decode (ms) | Max combined (ms) | Frame budget used |
+|---|---:|---:|---:|---:|---:|
+| Opus 64K | 234 | 17.23 | 5.19 | 22.28 | 37.1% |
+| Opus 48K | 349 | 20.20 | 3.36 | 23.42 | 58.5% |
+| Opus 24K | 175 | 20.25 | 1.46 | 21.41 | 53.5% |
+| Opus 16K | 176 | 19.06 | 1.15 | 20.18 | 50.4% |
+| Opus 12K | 175 | 18.38 | 1.11 | 19.46 | 48.6% |
+| Opus 6K | 175 | 15.54 | 0.81 | 16.32 | 40.8% |
+| Codec2 3200 | 349 | 3.36 | 3.42 | 6.77 | 33.9% |
+| Codec2 1600 | 175 | 6.55 | 6.87 | 13.40 | 33.5% |
+
+Phase 1 met its measured timing, listening and fixed-rate test criteria
+with the intermittent 96K fragment-loss behavior noted above. Phase 2
+has not started.
 
 **Phase 2: rung per over, chosen by hand.** Sections 4.1 to 4.3: rung table,
 header, announce, end packet, separate transmit and receive formats, per-rung

@@ -21,8 +21,8 @@ static const struct loopback_profile {
 	unsigned frame_bytes;
 	int complexity;
 } profiles[] = {
-	{ "Opus 64K", OPUS_WRAPPER_MODE_64K, NO_CODEC2, 60, 480, 2 },
-	{ "Opus 48K", OPUS_WRAPPER_MODE_48K, NO_CODEC2, 40, 240, 5 },
+	{ "Opus 64K", OPUS_WRAPPER_MODE_64K, NO_CODEC2, 60, 480, 1 },
+	{ "Opus 48K", OPUS_WRAPPER_MODE_48K, NO_CODEC2, 40, 240, 3 },
 	{ "Opus 24K", OPUS_WRAPPER_MODE_24K, NO_CODEC2, 40, 120, 3 },
 	{ "Opus 16K", OPUS_WRAPPER_MODE_16K, NO_CODEC2, 40, 80,  3 },
 	{ "Opus 12K", OPUS_WRAPPER_MODE_12K, NO_CODEC2, 40, 60,  3 },
