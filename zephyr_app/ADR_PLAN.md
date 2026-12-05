@@ -585,7 +585,8 @@ forward in the receive buffer.
 **Owner listening check, 2026-12-05.** Both touchscreens accepted rate
 selection. With antennas fitted on both boards at 16K, speech from A was
 clear on B. From B, A played a squelch
-tail but no intelligible speech. The console read afterward showed
+tail but no intelligible speech. The owner reproduced the same result on
+a second B → A over. The console read after the first test showed
 `rssi_signal_pkt` −42 dBm and SNR +15.75 dB on A, and −35 dBm and
 +14.75 dB on B. These are the last completed packets. The values were
 not captured during the specific failed over. Transmit power for the

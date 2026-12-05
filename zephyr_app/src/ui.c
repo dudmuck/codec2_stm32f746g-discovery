@@ -153,6 +153,11 @@ static void build_rate_screen(void)
 	lv_obj_set_style_text_color(title, COLOR_WHITE, 0);
 	lv_obj_center(title);
 
+	if (CONFIG_APP_BOARD_LABEL[0] != '\0') {
+		title = make_label(bar, CONFIG_APP_BOARD_LABEL, &lv_font_montserrat_24, 10, 2);
+		lv_obj_set_style_text_color(title, COLOR_WHITE, 0);
+	}
+
 	/* rates, in two columns: 6K..24K and 32K..96K */
 	for (int i = 0; modeStr[i] != NULL; i++) {
 		int col = (i < 5) ? 0 : 1;
@@ -209,6 +214,10 @@ static void build_radio_screen(void)
 	lv_label_set_text(label, radio_title);
 	lv_obj_set_style_text_font(label, &lv_font_montserrat_24, 0);
 	lv_obj_align(label, LV_ALIGN_TOP_MID, 0, 2);
+
+	if (CONFIG_APP_BOARD_LABEL[0] != '\0') {
+		make_label(scr, CONFIG_APP_BOARD_LABEL, &lv_font_montserrat_24, 10, 2);
+	}
 
 	label = lv_label_create(scr);
 	lv_label_set_text(label, radio_audio_ok ? "AUDIO INIT OK" : "AUDIO INIT FAIL - try to reset board");

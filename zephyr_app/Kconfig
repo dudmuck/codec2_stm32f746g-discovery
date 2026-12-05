@@ -23,6 +23,13 @@ config APP_TX_DBM
 	help
 	  The default is the low bench-test power used by the FreeRTOS firmware.
 
+config APP_BOARD_LABEL
+	string "Bench board label"
+	default ""
+	help
+	  Short label shown at the top of both touch screens and at console
+	  startup. For a two-board bench, build with "Board A" or "Board B".
+
 config APP_OPUS_SPEED_OPTIMIZATIONS
 	bool "Build libopus with -O2"
 	help

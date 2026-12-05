@@ -199,6 +199,11 @@ int main(void)
 
 	printf("\r\nOpus over LoRa transceiver, Zephyr %s, built %s %s\r\n",
 	       KERNEL_VERSION_STRING, __DATE__, __TIME__);
+#ifdef CONFIG_APP_BOARD_LABEL
+	if (CONFIG_APP_BOARD_LABEL[0] != '\0') {
+		printf("%s\r\n", CONFIG_APP_BOARD_LABEL);
+	}
+#endif
 
 	console_init();
 

@@ -23,6 +23,10 @@ virtual COM port, 115200 8N1.
 Other options (`Kconfig`): `CONFIG_APP_RF_FREQ_HZ`, `CONFIG_APP_TX_DBM`,
 `CONFIG_APP_OPUS_SPEED_OPTIMIZATIONS`, `CONFIG_APP_CODEC_STACK_SIZE`.
 
+For a two-board bench, set `CONFIG_APP_BOARD_LABEL="Board A"` or
+`CONFIG_APP_BOARD_LABEL="Board B"` in each image's Kconfig fragment. The
+label appears on the rate menu, on the radio screen and in the boot banner.
+
 libopus is built from the `opus/` submodule; the file lists are read from the
 `*_sources.mk` files that ship with Opus, so a newer checkout needs no edits
 here.
