@@ -64,6 +64,28 @@ def check_ramp():
         assert len(node.received) == len(ramp) and all(frames for _, frames in node.received), (a, b)
 
 
+def check_fixed_boundary(name, snr, boundary_rung):
+    a, b = run_case(name, [snr], [snr], turns=24, SIM_ADR_JITTER_QDB="4")
+    for node in (a, b):
+        assert len(node.transmitted) == len(node.received) == 12, (name, a, b)
+        assert all(frames for _, frames in node.received), (name, a, b)
+        settled = node.transmitted[2:]
+        assert all(rung in (boundary_rung, boundary_rung + 1) for rung in settled), (name, a, b)
+        switched = [a != b for a, b in zip(settled, settled[1:])]
+        assert not any(all(changes) for changes in zip(switched, switched[1:], switched[2:])), (name, settled)
+        # Report the bench target separately while the simulator jitter is provisional.
+        print(f"RATE STABILITY {name}: {sum(switched)} changes (target <=2), {settled}", flush=True)
+
+
+def check_touch_commands():
+    tag = "adr_touch_commands"
+    subprocess.run(["./run.sh", "3", "2", "WT", tag], cwd=HERE, check=True)
+    log = (BUILD / "out" / f"{tag}.a.log").read_text()
+    events = re.findall(r"^(UI ADR busy|Adaptive ADR listening|Fixed radio mode)", log, re.M)
+    assert events == ["UI ADR busy", "UI ADR busy", "Adaptive ADR listening",
+                      "UI ADR busy", "Fixed radio mode"], events
+
+
 def check_fade():
     snr = [32, 32, -28]
     a, b = run_case("fade", snr, snr, turns=10)
@@ -112,6 +134,9 @@ def main():
     cases = {
         "strong": lambda: check_static("strong", 32, 32, 0, 0),
         "weak": lambda: check_static("weak", -76, -76, 7, 7),
+        "held fast boundary": lambda: check_fixed_boundary("fixed_fast", 5, 0),
+        "held mid boundary": lambda: check_fixed_boundary("fixed_mid", -29, 3),
+        "held Codec2 boundary": lambda: check_fixed_boundary("fixed_codec", -65, 6),
         "asymmetric": lambda: check_static("asymmetric", -45, 32, 5, 0),
         "ramp": check_ramp,
         "fade": check_fade,
@@ -120,6 +145,7 @@ def main():
         "lost end": check_lost_end,
         "early announce after lost end": check_early_announce,
         "collision": check_collision,
+        "touch commands while idle and busy": check_touch_commands,
     }
     with ThreadPoolExecutor(max_workers=4) as executor:
         pending = {name: executor.submit(case) for name, case in cases.items()}

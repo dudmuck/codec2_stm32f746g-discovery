@@ -660,7 +660,7 @@ static void note_missing(unsigned packets)
 
 static bool below_limit(struct radio_rx_metrics metrics)
 {
-	return metrics.valid && metrics.snr_quarter_db < adr_required_snr(rx_rung->id);
+	return metrics.valid && metrics.snr_quarter_db < adr_gate_snr(rx_rung->id);
 }
 
 static void trace_packet(int rung, int seq, struct radio_rx_metrics metrics)

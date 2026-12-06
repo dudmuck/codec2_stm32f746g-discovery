@@ -56,6 +56,10 @@ def validate(rung, fault, release_ms):
         assert b["concealed"] == b["gated"] == gated and b["rx"] + gated == a["tx"], (tag, b)
         assert b["wrong_played"] == (0 if rung == 0 else 1), (tag, b)
         assert b["good_concealed"] == (0 if rung == 0 else 2), (tag, b)
+    elif fault == "gate_below":
+        gated = 1 if rung == 0 else 2
+        assert b["concealed"] == b["gated"] == b["good_concealed"] == gated, (tag, b)
+        assert b["wrong_played"] == 0 and b["rx"] + gated == a["tx"], (tag, b)
     else:
         missing = (1 if rung == 0 else 2) if fault in {"header", "stream"} else 0
         assert b["concealed"] == missing and b["rx"] + missing == a["tx"], (tag, a, b)
@@ -70,6 +74,7 @@ def main():
     cases = [(rung, None, 0) for rung in range(8)]
     cases += [(rung, fault, 0) for rung in (0, 3) for fault in ("stream", "header")]
     cases += [(rung, "fade", 0) for rung in (0, 3)]
+    cases += [(rung, fault, 0) for rung in (0, 3) for fault in ("gate_at", "gate_below")]
     cases += [(3, "announce", 0), (3, "end", 0)]
     cases += [(rung, None, offset) for rung in (0, 7) for offset in (-67, 73)]
     with ThreadPoolExecutor(max_workers=6) as executor:

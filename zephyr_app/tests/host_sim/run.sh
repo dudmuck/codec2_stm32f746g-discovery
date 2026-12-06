@@ -7,6 +7,7 @@
 #          N adaptive ADR, alternating SIM_ADR_TURNS overs (default 8)
 #          C with N collides the first two transmissions
 #          E with N starts with two closely spaced overs from A
+#          W exercises touchscreen commands while receiving, transmitting and idle
 #          M with A sends a measurement burst within the given test duration
 #          I uses the SF8/1000 16-byte measurement profile
 #          J sends and scores a repeated payload for generator replay
@@ -14,7 +15,8 @@
 #                           relative to the packet boundaries)
 #          SIM_LEVEL_IRQ=1  FIFO threshold flags are level- instead of edge-type
 #          SIM_ADR_SNR_A/B= comma-separated per-over SNRs in quarter dB
-#          SIM_DROP_ADR_A/B=announce|end|stream|header|fade
+#          SIM_ADR_JITTER_QDB= per-packet spread around a scripted SNR
+#          SIM_DROP_ADR_A/B=announce|end|stream|header|fade|gate_at|gate_below
 #          SIM_DROP_ADR_A_OVER/B_OVER= optional 1-based over for the fault
 #          SIM_SPK=1        save what node b's speaker played (16-bit mono)
 # Logs: build/out/<tag>.a.log, <tag>.b.log

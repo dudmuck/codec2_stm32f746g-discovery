@@ -508,7 +508,9 @@ frames are still decoded while the packet arrives:
 2. Otherwise judge each frame by the newest SNR reading in hand when it is
    decoded: its own packet's for the last frame of a packet, the previous
    packet's for the others, the announce's for the first packet of an over.
-   Below the rung's required SNR, taken without margin: conceal.
+   Conceal when that reading falls below the audio gate threshold. The
+   gate threshold is 1.25 dB below the measured SNR threshold for rung
+   selection. The selection policy still applies its 3 dB margin.
 
 On rungs 3 to 7 this lets through the first packet of a sudden fade, all but
 its last frame: 40 ms of audio on rung 3, 120 ms on rungs 4 and 5, 220 ms on
@@ -829,8 +831,8 @@ at least 20 dB under the measured radiated loss and the leak check passed.
 **Phase 3 implementation and initial antenna check.** Each RX_DONE queues its
 SNR and signal RSSI with the packet length. The gate uses the packet's reading
 for its final frame and the previous reading for earlier frames, starting
-with the announce. Both halves of a split frame must pass. The gate uses the
-measured thresholds without margin. The advertised
+with the announce. Both halves of a split frame must pass. This first
+test used the measured thresholds directly for the gate. The advertised
 request uses the over's minimum SNR with 3 dB margin and requests at least
 one rung slower if losses exceed 3% or the announce was the only valid
 packet. The TX rung remains the operator's selection.
@@ -1049,9 +1051,30 @@ reproduced with the Phase 3 Zephyr image in the receiver. The on-air
 format and the legacy unkey behavior remain compatible with that
 baseline.
 
-Phase 4 is complete. The two boards are running the Phase 4 firmware
-and park in fixed 16K on boot PA row 8. The LDA was restored to 60 dB
-with the 20 dB pad in place.
+Phase 4 is complete. The two boards park in fixed 16K on boot PA row 8.
+The LDA was restored to 60 dB with the 20 dB pad in place.
+
+**Audio gate and fixed-level follow-up.** With the gate 1.25 dB below
+the measured rung threshold, six pinned rung 7 overs at LDA 28 dB
+played 182 of 189 frames and concealed seven intact frames. No corrupt
+frames played. The original gate played 8 of 63 frames across two overs
+at the same attenuation setting. Short pinned A → B runs closer to
+the cliff on rungs 0 and 3 played 8 and 6 corrupt frames, respectively.
+At 29.5 and 30.2 dB LDA the rung 7 announce was lost. The
+[bench CSV](docs/adr_gate_stability.csv) records each over. The gate
+offset still needs characterization at controlled packet error rates
+on every rung, as recommended by the advisor.
+
+At fixed LDA settings of 5, 9, 13, 17, and 21 dB, both directions played
+all 2,345 frames across ten exchanges per setting after excluding the
+first two exchanges. At 5 and 21 dB, A briefly switched one rung and
+returned. The other eight direction/level combinations held their
+rung. The host test at the Codec2 boundary exceeded two changes
+under seeded ±1 dB packet jitter. The advisor's
+target is at most two changes during ten settled overs, with no
+three consecutive changes. Sweep more fixed levels around the
+transition before deciding whether faster-rung requests need extra
+margin.
 
 **Later, if wanted:** side detectors to drop the announce; a listen slot for
 changing rung inside an over; the 500 kHz Codec2 700C rung; nets.

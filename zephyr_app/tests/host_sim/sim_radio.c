@@ -52,6 +52,8 @@ static unsigned fault_over, over_number;
 static const char *snr_script;
 static bool model_loss;
 static int over_snr = 40;
+static unsigned snr_jitter;
+static uint32_t snr_seed = 7;
 static uint32_t loss_seed = 1;
 static bool injected;
 static int level_irq;           /* SIM_LEVEL_IRQ=1: threshold flags are level, not edge */
@@ -77,6 +79,18 @@ void sim_radio_setup(const char *out_path, const char *in_path)
 	fault_over = fault_at ? strtoul(fault_at, NULL, 10) : 0;
 	snr_script = getenv("SIM_ADR_SNR");
 	model_loss = snr_script != NULL && *snr_script != '\0';
+	const char *jitter = getenv("SIM_ADR_JITTER_QDB");
+
+	if (jitter) {
+		char *end;
+		unsigned long value = strtoul(jitter, &end, 10);
+
+		if (end == jitter || *end || value > 32) {
+			fprintf(stderr, "SIM: invalid quarter-dB SNR jitter: %s\n", jitter);
+			exit(2);
+		}
+		snr_jitter = value;
+	}
 }
 
 /* ---- IRQ line (chip mutex held) ---- */
@@ -212,7 +226,18 @@ static void sim_adr_begin_over(void)
 
 /* A repeatable packet loss curve referenced to the measured 1% thresholds.
  * The SF12 threshold applies to the announce, regardless of its voice rung. */
-static bool sim_adr_drop(unsigned sf)
+static int sim_packet_snr(void)
+{
+	if (!snr_jitter) {
+		return over_snr;
+	}
+	snr_seed = snr_seed * 1664525u + 1013904223u;
+	int offset = (int)((snr_seed >> 16) % (2 * snr_jitter + 1)) - (int)snr_jitter;
+
+	return CLAMP(over_snr + offset, -128, 127);
+}
+
+static bool sim_adr_drop(unsigned sf, int snr)
 {
 	static const unsigned loss_percent[] = { 1, 3, 10, 18, 30, 42, 55, 70, 85, 95, 100 };
 
@@ -220,7 +245,7 @@ static bool sim_adr_drop(unsigned sf)
 		return false;
 	}
 	/* The ladder covers one spreading factor per rung, with no gaps. */
-	int margin = over_snr - adr_required_snr(sf - adr_ladder[0].sf);
+	int margin = snr - adr_required_snr(sf - adr_ladder[0].sf);
 
 	if (margin > 0) {
 		return false;
@@ -244,6 +269,11 @@ static bool inject_adr_fault(const struct adr_header *header, int *corrupt_at, i
 	} else if (!header->announce && !header->end && strcmp(adr_fault, "fade") == 0) {
 		*corrupt_at = ADR_HEADER_BYTES + 2;
 		*snr = -120;
+		injected = true;
+	} else if (!header->announce && !header->end &&
+		   (strcmp(adr_fault, "gate_at") == 0 || strcmp(adr_fault, "gate_below") == 0)) {
+		/* Keep the content intact to distinguish gate concealment from loss. */
+		*snr = adr_required_snr(header->rung_id) - 5 - (strcmp(adr_fault, "gate_below") == 0);
 		injected = true;
 	} else if ((header->announce && strcmp(adr_fault, "announce") == 0) ||
 		   (header->end && strcmp(adr_fault, "end") == 0) ||
@@ -280,8 +310,8 @@ static void *chip_tx_thread(void *arg)
 				sim_adr_begin_over();
 			}
 			if (model_loss) {
-				snr = over_snr;
-				drop = sim_adr_drop(mod.sf);
+				snr = sim_packet_snr();
+				drop = sim_adr_drop(mod.sf, snr);
 			}
 			drop |= inject_adr_fault(&header, &corrupt_at, &snr);
 		}

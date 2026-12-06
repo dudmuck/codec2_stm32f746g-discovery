@@ -96,19 +96,22 @@ See the comments in `run.sh` for the options.
 
 ## Adaptive data rate
 
-The firmware boots in fixed-rate mode. After selecting a rate, press `A`
-on both LoRa consoles to enter ADR. The idle radio listens on SF12 / 1000
-kHz. Use the blue button or `t` and `r` to transmit. A station starts on
-rung 7 and uses a fresh request from the peer on its next transmission.
-The other board follows the announce and returns to rendezvous at the end
-of the over. Press `0` through `7` to pin your transmitted rung, or `U`
-to return to adaptive selection. `?` prints ADR counters, and `A`
-returns an idle station to its fixed rate.
+The firmware boots in fixed-rate mode. After selecting a rate, tap
+**ADR OFF** on the radio screen or press `A` on the console to enter ADR.
+Tap **ADR ON** or press `A` again to return to the fixed rate. Mode
+changes take effect when the radio is idle. The idle ADR radio listens
+on SF12 / 1000 kHz. Use the blue button or `t` and `r` to transmit.
+A station starts on rung 7 and uses a fresh request from the peer on its
+next transmission. The other board follows the announce and returns to
+rendezvous at the end of the over. Press `0` through `7` to pin your
+transmitted rung, or `U` to return to adaptive selection. `?` prints
+ADR counters.
 
 `?` also shows the proposed request to the peer and the last request heard.
 The display shows these with the selected transmit rung. Rung selection
 can be pinned locally. `T` enables known test frames and counts corrupt frames that
-passed the SNR gate and intact frames that were concealed.
+passed the SNR gate and intact frames that were concealed. The gate
+threshold is 1.25 dB below the measured threshold used for rung selection.
 
 ### ADR bench measurement
 

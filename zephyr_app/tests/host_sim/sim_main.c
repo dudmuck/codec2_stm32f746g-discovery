@@ -27,6 +27,7 @@ static const char *flags = "";
 void ui_start(void) {}
 void ui_show_message(const char *msg) { printf("UI message: %s\r\n", msg); }
 void ui_show_radio(const char *title, bool audio_ok) { printf("UI radio screen: '%s' audio_ok=%d\r\n", title, audio_ok); }
+void ui_show_adr_busy(void) { printf("UI ADR busy\r\n"); }
 void ui_set_tx_duration(int dur, unsigned interval) { (void)dur; (void)interval; }
 void ui_set_rssi_snr(float rssi, float snr) { (void)rssi; (void)snr; }
 void ui_set_adr_requests(bool enabled, unsigned tx, unsigned to_peer, unsigned from_peer)
@@ -97,6 +98,33 @@ static void adaptive_script(double duration)
 	at(start + turns * slot + 1);
 }
 
+static void touch_script(double duration)
+{
+	if (!is_a) {
+		at(0.35);
+		ptt(1);
+		at(0.35 + duration);
+		ptt(0);
+		return;
+	}
+
+	at(1.2);
+	app_post_cmd(CMD_ADR_ON);
+	app_post_cmd(CMD_ADR_ON);
+	at(1.6 + duration);
+	app_post_cmd(CMD_ADR_ON);
+	app_post_cmd(CMD_ADR_ON);
+	at(2.1 + duration);
+	ptt(1);
+	at(2.5 + duration);
+	app_post_cmd(CMD_ADR_OFF);
+	at(3.1 + duration);
+	ptt(0);
+	at(4.6 + duration);
+	app_post_cmd(CMD_ADR_OFF);
+	app_post_cmd(CMD_ADR_OFF);
+}
+
 /* Node a talks, node b answers, node a talks again.  With flag D node b also
  * keys up for a second in the middle of a's first over. */
 static void *script(void *arg)
@@ -138,6 +166,8 @@ static void *script(void *arg)
 		at(d);
 	} else if (adaptive) {
 		adaptive_script(d);
+	} else if (strchr(flags, 'W')) {
+		touch_script(d);
 	} else if (is_a) {
 		at(0.3); ptt(1);
 		at(0.3 + d); ptt(0);

@@ -40,6 +40,9 @@ enum {
 	REQ_MESSAGE,
 	REQ_RADIO_SCREEN,
 	REQ_STATUS,
+#ifdef CONFIG_APP_ADR
+	REQ_ADR_BUSY,
+#endif
 };
 static atomic_t requests;
 #ifdef CONFIG_APP_ADR
@@ -75,8 +78,10 @@ static lv_obj_t *mic_label;
 static lv_obj_t *pktlen_label;
 static lv_obj_t *status_label;
 static lv_obj_t *opmode_label;
+static lv_obj_t *fixed_radio_buttons[6];
 #ifdef CONFIG_APP_ADR
 static lv_obj_t *adr_label;
+static lv_obj_t *adr_button;
 #endif
 static bool radio_screen_shown;
 
@@ -200,14 +205,31 @@ static void cmd_btn_cb(lv_event_t *e)
 	app_post_cmd((uint8_t)(intptr_t)lv_event_get_user_data(e));
 }
 
-/* An UP button, a value, a DOWN button, stacked */
-static lv_obj_t *make_updown(lv_obj_t *scr, int x, int y, uint8_t up_cmd, uint8_t down_cmd)
+#ifdef CONFIG_APP_ADR
+static void adr_btn_cb(lv_event_t *e)
 {
-	lv_obj_t *value;
+	lv_obj_t *btn = lv_event_get_target_obj(e);
 
-	make_button(scr, "UP", &lv_font_montserrat_14, x, y, 84, 30, cmd_btn_cb, up_cmd);
-	value = make_label(scr, "", &lv_font_montserrat_24, x, y + 33);
-	make_button(scr, "DOWN", &lv_font_montserrat_14, x, y + 64, 84, 30, cmd_btn_cb, down_cmd);
+	/* Use the displayed state so multiple taps queued before refresh ask
+	 * for the same mode. The main thread accepts or rejects the request. */
+	app_post_cmd(lv_obj_has_state(btn, LV_STATE_CHECKED) ? CMD_ADR_OFF : CMD_ADR_ON);
+}
+#endif
+
+/* An UP button, a value, a DOWN button, stacked */
+static lv_obj_t *make_updown(lv_obj_t *scr, int x, int y, uint8_t up_cmd, uint8_t down_cmd,
+			     lv_obj_t **buttons)
+{
+	lv_obj_t *up = make_button(scr, "UP", &lv_font_montserrat_14, x, y, 84, 30,
+				   cmd_btn_cb, up_cmd);
+	lv_obj_t *value = make_label(scr, "", &lv_font_montserrat_24, x, y + 33);
+	lv_obj_t *down = make_button(scr, "DOWN", &lv_font_montserrat_14, x, y + 64, 84, 30,
+				     cmd_btn_cb, down_cmd);
+
+	if (buttons) {
+		buttons[0] = up;
+		buttons[1] = down;
+	}
 	return value;
 }
 
@@ -234,14 +256,19 @@ static void build_radio_screen(void)
 
 	/* same commands as the console: B/b bandwidth, F/f spreading factor,
 	 * q/a microphone gain */
-	bw_label = make_updown(scr, 10, 50, 'B', 'b');
-	sf_label = make_updown(scr, 190, 50, 'F', 'f');
-	mic_label = make_updown(scr, 370, 50, 'q', 'a');
+	bw_label = make_updown(scr, 10, 50, 'B', 'b', &fixed_radio_buttons[0]);
+	sf_label = make_updown(scr, 190, 50, 'F', 'f', &fixed_radio_buttons[2]);
+	mic_label = make_updown(scr, 370, 50, 'q', 'a', NULL);
 
-	make_button(scr, "UP", &lv_font_montserrat_14, 10, 152, 84, 30, cmd_btn_cb, CMD_PKTLEN_UP);
-	make_button(scr, "DOWN", &lv_font_montserrat_14, 10, 188, 84, 30, cmd_btn_cb, CMD_PKTLEN_DOWN);
+	fixed_radio_buttons[4] = make_button(scr, "UP", &lv_font_montserrat_14, 10, 152, 84, 30,
+					    cmd_btn_cb, CMD_PKTLEN_UP);
+	fixed_radio_buttons[5] = make_button(scr, "DOWN", &lv_font_montserrat_14, 10, 188, 84, 30,
+					    cmd_btn_cb, CMD_PKTLEN_DOWN);
 	pktlen_label = make_label(scr, "", &lv_font_montserrat_24, 104, 170);
 #ifdef CONFIG_APP_ADR
+	adr_button = make_button(scr, "ADR OFF", &lv_font_montserrat_14,
+				 370, 170, 100, 34, adr_btn_cb, 0);
+	lv_obj_set_style_bg_color(adr_button, COLOR_BLUE, LV_STATE_CHECKED);
 	adr_label = make_label(scr, "", &lv_font_montserrat_14, 104, 206);
 #endif
 
@@ -363,10 +390,38 @@ static void refresh_radio_screen(void)
 	}
 #ifdef CONFIG_APP_ADR
 	static atomic_val_t shown_adr = -1;
+	static bool showing_busy;
+	static uint32_t busy_until;
 	atomic_val_t adr = atomic_get(&adr_requests);
 
-	if (adr != shown_adr) {
-		shown_adr = adr;
+	if (atomic_test_and_clear_bit(&requests, REQ_ADR_BUSY)) {
+		busy_until = k_uptime_get_32() + 2000;
+		showing_busy = true;
+		lv_label_set_text(adr_label, "Wait for idle");
+	}
+	bool busy = showing_busy && (int32_t)(busy_until - k_uptime_get_32()) > 0;
+	bool adr_changed = adr != shown_adr;
+
+	if (adr_changed && (shown_adr < 0 || (adr != 0) != (shown_adr != 0))) {
+		lv_label_set_text(lv_obj_get_child(adr_button, 0), adr ? "ADR ON" : "ADR OFF");
+		if (adr) {
+			lv_obj_add_state(adr_button, LV_STATE_CHECKED);
+			lv_obj_add_flag(pktlen_label, LV_OBJ_FLAG_HIDDEN);
+		} else {
+			lv_obj_remove_state(adr_button, LV_STATE_CHECKED);
+			lv_obj_remove_flag(pktlen_label, LV_OBJ_FLAG_HIDDEN);
+		}
+		for (unsigned i = 0; i < ARRAY_SIZE(fixed_radio_buttons); i++) {
+			if (adr) {
+				lv_obj_add_state(fixed_radio_buttons[i], LV_STATE_DISABLED);
+			} else {
+				lv_obj_remove_state(fixed_radio_buttons[i], LV_STATE_DISABLED);
+			}
+		}
+	}
+	shown_adr = adr;
+	if (!busy && (adr_changed || showing_busy)) {
+		showing_busy = false;
 		if (adr) {
 			unsigned to_peer = (adr >> 4) & 0xf;
 			unsigned from_peer = adr & 0xf;
@@ -475,5 +530,10 @@ void ui_set_rssi_snr(float rssi, float snr)
 void ui_set_adr_requests(bool enabled, unsigned tx, unsigned to_peer, unsigned from_peer)
 {
 	atomic_set(&adr_requests, enabled ? 0x1000 | (tx << 8) | (to_peer << 4) | from_peer : 0);
+}
+
+void ui_show_adr_busy(void)
+{
+	atomic_set_bit(&requests, REQ_ADR_BUSY);
 }
 #endif

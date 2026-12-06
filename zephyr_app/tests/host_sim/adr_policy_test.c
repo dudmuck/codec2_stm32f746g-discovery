@@ -5,6 +5,10 @@
 
 int main(void)
 {
+	for (unsigned rung = 0; rung < ADR_RUNG_COUNT; rung++) {
+		assert(adr_gate_snr(rung) == adr_required_snr(rung) - 5);
+	}
+
 	assert(adr_policy_tx_rung(3, 0, true, 1) == 3);
 	assert(adr_policy_tx_rung(3, 0, false, 30001) == 3);
 	assert(adr_policy_tx_rung(ADR_REQUEST_NONE, 0, true, 30000) == 0);

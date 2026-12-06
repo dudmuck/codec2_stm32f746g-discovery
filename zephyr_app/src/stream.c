@@ -1070,9 +1070,12 @@ void stream_cmd_toggle_adr(void)
 	static unsigned fixed_bw;
 	static uint8_t fixed_sf;
 
-	if (ptt_button || uart_tx_active || !radio_cfg_allowed() ||
-	    (adr_enabled() && !adr_idle())) {
+	bool adr = adr_enabled();
+	bool receiving = adr ? !adr_idle() : currently_decoding || terminate_spkr_at_tick;
+
+	if (ptt_button || uart_tx_active || !radio_cfg_allowed() || receiving) {
 		printf("Wait for idle before switching radio modes\r\n");
+		ui_show_adr_busy();
 		return;
 	}
 

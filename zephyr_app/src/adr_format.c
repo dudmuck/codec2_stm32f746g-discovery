@@ -36,6 +36,13 @@ int adr_required_snr(unsigned rung_id)
 	return limits[rung_id];
 }
 
+int adr_gate_snr(unsigned rung_id)
+{
+	/* The measured 1% PER point remains the reference for rate selection.
+	 * Give a valid audio frame 1.25 dB more headroom before concealment. */
+	return adr_required_snr(rung_id) - 5;
+}
+
 unsigned adr_packet_bytes(const struct adr_rung *rung)
 {
 	return ADR_HEADER_BYTES + (rung->frames_per_packet ?
