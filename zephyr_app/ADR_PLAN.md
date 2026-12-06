@@ -1648,6 +1648,11 @@ with the normal Opus codec path and zero speaker overruns. Real-codec
 overs logged occasional `TX_SLOW` warnings for cycles of 63–67 ms
 against the 60 ms frame period.
 
+For the fixed 64K listening check, the owner used each board's blue
+PTT in turn and heard clear speech on the other board. The LDA was at
+0 dB. The last received packet showed +4.25 dB SNR on B for A → B and
++4.75 dB on A for B → A. Both receivers reported zero speaker overruns.
+
 ### 9.6 Housekeeping
 
 - Sections 2, 4.1 (last column), 6, 7 (item 5) and 8 still describe the state
