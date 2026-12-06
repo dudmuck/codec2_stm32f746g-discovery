@@ -35,6 +35,13 @@ enum adr_state {
 	ADR_TX_END,
 };
 
+enum packet_check {
+	PACKET_PENDING,
+	PACKET_WRONG_LENGTH,
+	PACKET_BAD_CRC,
+	PACKET_VALID,
+};
+
 static atomic_t enabled;
 static atomic_t capturing;
 static bool encoder_running;
@@ -59,10 +66,12 @@ static int16_t __dtcm_noinit_section tx_pcm[ADR_INPUT_HISTORY + OPUS_WRAPPER_SAM
 static uint32_t rx_deadline;
 static unsigned rx_last_available;
 static unsigned rx_frame_offset;
+static unsigned rx_packet_played;
+static enum packet_check rx_packet_check;
 static unsigned rx_conceal;
 static uint8_t rx_expected;
 static bool rx_header_seen, rx_header_valid, rx_have_left;
-static bool rx_left_passed;
+static bool rx_left_crc_ok;
 static struct adr_header rx_header;
 static uint8_t rx_frame[OPUS_WRAPPER_MAX_FRAME_BYTES];
 static struct radio_rx_metrics rx_previous;
@@ -109,6 +118,7 @@ static struct {
 	unsigned tx_frames, rx_frames, concealed, bad_frames, bad_headers;
 	unsigned announces, end_flags, timeouts, tx_overflow, mic_overruns;
 	unsigned gated, wrong_played, good_concealed;
+	unsigned payload_crc_fail, failed_packet_played;
 } stats;
 
 static unsigned next_tx_rung(void)
@@ -346,10 +356,10 @@ void adr_print_stats(void)
 	printf("ADR stats: tx=%u rx=%u concealed=%u bad=%u headers=%u announce=%u end=%u timeout=%u overflow=%u mic_overruns=%u\r\n",
 	       tx_frames, stats.rx_frames, stats.concealed, stats.bad_frames, stats.bad_headers,
 	       stats.announces, stats.end_flags, stats.timeouts, tx_overflow, mic_overruns);
-	printf("ADR quality: tx_rung=%u request_to_peer=%u request_from_peer=%u gated=%u wrong_played=%u good_concealed=%u pa_row=%u pinned=%u (15=no request)\r\n",
+	printf("ADR quality: tx_rung=%u request_to_peer=%u request_from_peer=%u gated=%u wrong_played=%u good_concealed=%u pa_row=%u pinned=%u payload_crc_fail=%u failed_packet_played=%u (15=no request)\r\n",
 	       state >= ADR_TX_ANNOUNCE ? tx_rung->id : next_tx_rung(), request_to_peer,
 	       request_from_peer, stats.gated, stats.wrong_played, stats.good_concealed,
-	       pa_row, tx_pin != ADR_REQUEST_NONE);
+	       pa_row, tx_pin != ADR_REQUEST_NONE, stats.payload_crc_fail, stats.failed_packet_played);
 	if (measure_rx) {
 		const struct measure_samples *snr = &measurement.snr;
 		const struct measure_samples *signal = &measurement.signal;
@@ -464,10 +474,14 @@ static bool send_packet(bool announce, bool end, unsigned bytes)
 	};
 
 	adr_header_encode(LR20xx_tx_buf, &header);
+	unsigned length = ADR_HEADER_BYTES;
+
 	if (bytes != 0) {
 		memcpy(&LR20xx_tx_buf[ADR_HEADER_BYTES], tx_queue, bytes);
+		LR20xx_tx_buf[length + bytes] = adr_payload_crc(tx_queue, bytes);
+		length += bytes + ADR_PAYLOAD_CHECK_BYTES;
 	}
-	if (lorahal.send(ADR_HEADER_BYTES + bytes) != 0) {
+	if (lorahal.send(length) != 0) {
 		printf("ADR TX start failed\r\n");
 		atomic_set(&capturing, 0);
 		state = ADR_TX_END;
@@ -546,7 +560,7 @@ static void service_tx(void)
 		}
 		break;
 	case ADR_TX_STREAM: {
-		unsigned payload = adr_packet_bytes(tx_rung) - ADR_HEADER_BYTES;
+		unsigned payload = adr_payload_bytes(tx_rung);
 		unsigned need = !tx_rung->frames_per_packet && !tx_half ? 2 * payload : payload;
 
 		if (tx_queued >= need) {
@@ -582,7 +596,13 @@ static unsigned frame_blocks(void)
 	return rx_rung->frame_ms / AUDIO_BLOCK_MS;
 }
 
-static bool play_frame(const uint8_t *bytes, bool gated)
+enum frame_mute {
+	FRAME_PLAY,
+	FRAME_MUTE_SNR,
+	FRAME_MUTE_CRC,
+};
+
+static bool play_frame(const uint8_t *bytes, enum frame_mute mute)
 {
 	unsigned blocks = frame_blocks();
 
@@ -595,19 +615,19 @@ static bool play_frame(const uint8_t *bytes, bool gated)
 		if (wrong) {
 			stats.bad_frames++;
 		}
-		stats.wrong_played += wrong && !gated;
-		stats.good_concealed += bytes && !wrong && gated;
+		stats.wrong_played += wrong && mute == FRAME_PLAY;
+		stats.good_concealed += bytes && !wrong && mute != FRAME_PLAY;
 		memset(decoded, 0, blocks * AUDIO_BLOCK_FRAMES * sizeof(decoded[0]));
-	} else if (adr_codec_decode(&voice, gated ? NULL : bytes, decoded) !=
+	} else if (adr_codec_decode(&voice, mute == FRAME_PLAY ? bytes : NULL, decoded) !=
 		   (int)(blocks * AUDIO_BLOCK_FRAMES)) {
 		memset(decoded, 0, blocks * AUDIO_BLOCK_FRAMES * sizeof(decoded[0]));
 		stats.bad_frames++;
 	}
 
-	if (gated) {
+	if (mute == FRAME_MUTE_SNR) {
 		stats.gated++;
 	}
-	if (bytes == NULL || gated) {
+	if (bytes == NULL || mute != FRAME_PLAY) {
 		stats.concealed++;
 	} else {
 		stats.rx_frames++;
@@ -705,6 +725,8 @@ static void remove_packet(unsigned bytes)
 	radio_unlock();
 	rx_header_seen = false;
 	rx_frame_offset = 0;
+	rx_packet_played = 0;
+	rx_packet_check = PACKET_PENDING;
 	rx_last_available = 0;
 }
 
@@ -889,6 +911,8 @@ static void receive_announce(void)
 	rx_test_seq = 0;
 	rx_expected = 0;
 	rx_frame_offset = 0;
+	rx_packet_played = 0;
+	rx_packet_check = PACKET_PENDING;
 	rx_header_seen = false;
 	rx_have_left = false;
 	rx_conceal = 0;
@@ -934,17 +958,61 @@ static bool accept_header(void)
 	return true;
 }
 
+static enum packet_check check_packet(unsigned length, unsigned wire_limit)
+{
+	if (rx_header.end && length == ADR_HEADER_BYTES) {
+		return PACKET_VALID;
+	}
+	if (length > wire_limit || length <= ADR_HEADER_BYTES + ADR_PAYLOAD_CHECK_BYTES) {
+		return PACKET_WRONG_LENGTH;
+	}
+	unsigned payload = length - ADR_HEADER_BYTES - ADR_PAYLOAD_CHECK_BYTES;
+
+	if ((!rx_header.end && length != wire_limit) ||
+	    (rx_header.end && (!rx_rung->frames_per_packet || payload % rx_rung->frame_bytes))) {
+		return PACKET_WRONG_LENGTH;
+	}
+	return adr_payload_crc(&LR20xx_rx_buf[ADR_HEADER_BYTES], payload) ==
+		LR20xx_rx_buf[length - ADR_PAYLOAD_CHECK_BYTES] ? PACKET_VALID : PACKET_BAD_CRC;
+}
+
+static bool play_split_frame(void)
+{
+	unsigned half = rx_rung->frame_bytes / 2;
+	bool has_bytes = rx_packet_check != PACKET_WRONG_LENGTH;
+	bool crc_ok = rx_packet_check == PACKET_VALID;
+
+	if ((rx_header.seq & 1) == 0) {
+		rx_have_left = has_bytes;
+		rx_left_crc_ok = crc_ok;
+		if (has_bytes) {
+			memcpy(rx_frame, &LR20xx_rx_buf[ADR_HEADER_BYTES], half);
+		}
+		return true;
+	}
+	if (has_bytes && rx_have_left) {
+		memcpy(&rx_frame[half], &LR20xx_rx_buf[ADR_HEADER_BYTES], half);
+		if (!play_frame(rx_frame, rx_left_crc_ok && crc_ok ? FRAME_PLAY : FRAME_MUTE_CRC)) {
+			return false;
+		}
+	} else if (!play_frame(NULL, FRAME_PLAY)) {
+		return false;
+	}
+	rx_have_left = false;
+	return true;
+}
+
 /* Take a snapshot of the first packet. The radio appends bytes under the same
  * lock and the main thread is the only reader that removes them. */
 static bool service_packet(void)
 {
-	unsigned available, payload_limit = adr_packet_bytes(rx_rung);
+	unsigned available, wire_limit = adr_packet_bytes(rx_rung);
 	struct radio_rx_metrics metrics = {0};
 	int length;
 	bool newly_seen = false;
 
 	if (rx_conceal != 0) {
-		if (!play_frame(NULL, false)) {
+		if (!play_frame(NULL, FRAME_PLAY)) {
 			return false;
 		}
 		rx_conceal--;
@@ -957,8 +1025,8 @@ static bool service_packet(void)
 	if (length >= 0 && available > (unsigned)length) {
 		available = length;
 	}
-	if (available > payload_limit) {
-		available = payload_limit;
+	if (available > wire_limit) {
+		available = wire_limit;
 	}
 	if (!rx_header_seen && (available >= ADR_HEADER_BYTES || length >= 0)) {
 		rx_header_seen = true;
@@ -1006,61 +1074,60 @@ static bool service_packet(void)
 		return true;
 	}
 
-	if (rx_rung->frames_per_packet && rx_frame_offset + rx_rung->frame_bytes <= available) {
-		const uint8_t *bytes = &LR20xx_rx_buf[rx_frame_offset];
-		unsigned next = rx_frame_offset + rx_rung->frame_bytes;
-		bool last = length >= 0 || rx_header.end ?
-			next == available : next == payload_limit;
-
-		if ((last && length < 0) ||
-		    !play_frame(bytes, below_limit(last ? metrics : rx_previous))) {
+	if (length >= 0 && rx_packet_check == PACKET_PENDING) {
+		if (available < MIN((unsigned)length, wire_limit)) {
 			return false;
 		}
-		rx_frame_offset += rx_rung->frame_bytes;
-		return true;
+		rx_packet_check = check_packet(length, wire_limit);
+	}
+	unsigned full_payload_end = wire_limit - ADR_PAYLOAD_CHECK_BYTES;
+	unsigned next = rx_frame_offset + rx_rung->frame_bytes;
+
+	if (rx_rung->frames_per_packet && rx_packet_check != PACKET_WRONG_LENGTH) {
+		/* Hold the last frame for RX_DONE and its check byte. On an end
+		 * packet, seeing only one more byte could be the check itself. */
+		bool complete = length >= 0;
+		unsigned payload_end = complete ? available - ADR_PAYLOAD_CHECK_BYTES : full_payload_end;
+		bool early = next < payload_end &&
+			(!rx_header.end || complete || available > next + ADR_PAYLOAD_CHECK_BYTES);
+
+		if (next <= available && (early || (complete && next == payload_end))) {
+			enum frame_mute mute = FRAME_PLAY;
+
+			if (early && below_limit(rx_previous)) {
+				mute = FRAME_MUTE_SNR;
+			} else if (!early && rx_packet_check == PACKET_BAD_CRC) {
+				mute = FRAME_MUTE_CRC;
+			}
+			if (!play_frame(&LR20xx_rx_buf[rx_frame_offset], mute)) {
+				return false;
+			}
+			rx_packet_played += mute == FRAME_PLAY;
+			rx_frame_offset = next;
+			return true;
+		}
 	}
 	if (length < 0) {
 		return false;
 	}
 
 	if (!rx_rung->frames_per_packet && !rx_header.end) {
-		unsigned half = rx_rung->frame_bytes / 2;
-
-		if ((rx_header.seq & 1) == 0) {
-			rx_have_left = (unsigned)length == ADR_HEADER_BYTES + half;
-			rx_left_passed = !below_limit(metrics);
-			if (rx_have_left) {
-				memcpy(rx_frame, &LR20xx_rx_buf[ADR_HEADER_BYTES], half);
-			}
-		} else {
-			bool good = rx_have_left && (unsigned)length == ADR_HEADER_BYTES + half;
-
-			if (good) {
-				memcpy(&rx_frame[half], &LR20xx_rx_buf[ADR_HEADER_BYTES], half);
-			}
-			if (!play_frame(good ? rx_frame : NULL,
-					good && (!rx_left_passed || below_limit(metrics)))) {
-				return false;
-			}
-			rx_have_left = false;
+		if (!play_split_frame()) {
+			return false;
 		}
 	} else if (rx_rung->frames_per_packet && !rx_header.end &&
-		   rx_frame_offset < payload_limit) {
-		rx_conceal += (payload_limit - rx_frame_offset) / rx_rung->frame_bytes;
+		   rx_frame_offset < full_payload_end) {
+		rx_conceal += (full_payload_end - rx_frame_offset) / rx_rung->frame_bytes;
 	}
 
-	bool complete_packet = length >= ADR_HEADER_BYTES && (unsigned)length <= payload_limit;
+	bool payload_good = rx_packet_check == PACKET_VALID;
 
-	if (!rx_header.end) {
-		complete_packet = (unsigned)length == payload_limit;
-	} else if (rx_rung->frames_per_packet) {
-		complete_packet = complete_packet &&
-			(length - ADR_HEADER_BYTES) % rx_rung->frame_bytes == 0;
-	} else {
-		complete_packet = length == ADR_HEADER_BYTES;
+	if (rx_packet_check == PACKET_BAD_CRC) {
+		stats.payload_crc_fail++;
+		stats.failed_packet_played += rx_packet_played;
 	}
-	rx_quality.lost += !complete_packet;
-	record_packet(metrics, rx_header.seq, complete_packet && length > ADR_HEADER_BYTES);
+	rx_quality.lost += !payload_good;
+	record_packet(metrics, rx_header.seq, payload_good && length > ADR_HEADER_BYTES);
 	remove_packet(length);
 	if (rx_header.end) {
 		end_receive(true);

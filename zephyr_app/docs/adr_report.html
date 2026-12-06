@@ -106,7 +106,7 @@ footer a,section a{color:var(--blue)}
 <div class="head">
 <div>
 <h1>ADR ladder: <span class="nw">64 kbit/s</span> to <span class="nw">1.6 kbit/s</span> across 20.5 dB of signal</h1>
-<p class="lede">Phases 0 to 4 of the adaptive data rate plan are complete. On the cabled bench the two boards stepped from Opus 64K down to Codec2 1600 and back up with every frame played. Two items remain before the thresholds are final: the lowered audio gate let corrupt frames through near the cliff on rungs 0 and 3, and rate steadiness at fixed levels has been checked at only five settings.</p>
+<p class="lede">Phases 0 to 4 of the adaptive data rate plan are complete. On the cabled bench the two boards stepped from Opus 64K down to Codec2 1600 and back up with every frame played. Format version 2 adds a payload CRC-8 to catch damage near the cliff. Rate steadiness at fixed levels has been checked at five settings.</p>
 <p class="meta">STM32F746G-Discovery with LR2021, Zephyr, branch <code>zephyr-adr</code> at 26fbfcd, 5 December 2026. Compiled from the plan, the firmware tables and the three bench CSV files.</p>
 </div>
 <div class="figs">
@@ -134,7 +134,7 @@ footer a,section a{color:var(--blue)}
 <span><i class="k-dash"></i>3 dB request margin</span>
 <span><i class="k-bar"></i>levels where ADR picks the rung (Opus)</span>
 <span><i class="k-red"></i>Codec2 rungs</span>
-<span><i class="k-gate"></i>audio gate, 1.25 dB below the 1 % point</span>
+<span><i class="k-gate"></i>early-frame SNR gate on rungs 3–7</span>
 </div>
 <p class="meta">Height is codec bit rate on a log scale. Signal levels are estimated as −101 dBm minus the attenuator setting; the SNR view uses the firmware thresholds directly.</p>
 </div>
@@ -157,11 +157,11 @@ footer a,section a{color:var(--blue)}
 <h2>Sensitivity and thresholds: measured on this hardware, 200 packets per cell</h2>
 <p>Board A transmitted unique numbered packets at each rung's full length on PA row 8, at 917.6 MHz, through a 20 dB pad and the step attenuator. Board B scored them by content, so wrong packets count as errors as well as missing ones. The firmware selects rungs by the chip's SNR reading, not by level, so the SNR columns are the ones it uses.</p>
 <div class="scroll"><table id="t2">
-<thead><tr><th class="n">Rung</th><th>Codec</th><th class="n">Attenuator at 1 %, dB</th><th class="n">Level at 1 %, dBm</th><th class="n">Chip RSSI at 1 %, dBm</th><th class="n">Earlier rig, dBm</th><th class="n">SNR at 1 %, dB</th><th class="n">SNR at 10 %, dB</th><th class="n">Requested from, dB</th><th class="n">Gate below, dB</th></tr></thead>
+<thead><tr><th class="n">Rung</th><th>Codec</th><th class="n">Attenuator at 1 %, dB</th><th class="n">Level at 1 %, dBm</th><th class="n">Chip RSSI at 1 %, dBm</th><th class="n">Earlier rig, dBm</th><th class="n">SNR at 1 %, dB</th><th class="n">SNR at 10 %, dB</th><th class="n">Requested from, dB</th><th class="n">Early-frame gate, dB</th></tr></thead>
 <tbody></tbody>
 <caption>Level = −101 dBm (both receivers' reading on row 8 at 0 dB) minus the attenuator setting. Earlier rig: 16-byte packets at 915 MHz from the signal generator, rungs 0 to 3 only. Requested from = 1 % threshold + 3 dB, against the weakest reading in an over. Rung 7 is the fallback and needs no request.</caption>
 </table></div>
-<p style="margin-top:16px">The 10 % point sits only 0.3 to 1.1 dB below the 1 % point on every rung, so the cliff is steep: the 1.25 dB gate offset puts the gate below the 10 % point everywhere.</p>
+<p style="margin-top:16px">The Phase 3 10 % point sits only 0.3 to 1.1 dB below the 1 % point on each rung. The early-frame gate on rungs 3 to 7 sits 1.25 dB below the measured 1 % point.</p>
 </div>
 </section>
 
@@ -173,7 +173,7 @@ footer a,section a{color:var(--blue)}
 <div class="over" aria-label="Sequence of one over">
 <div class="an"><b>Announce</b>SF12, 3 bytes, 104 ms</div>
 <div class="gd"><b>Guard</b>10 ms</div>
-<div class="pk"><b>Stream</b>packets on the rung, each with the header</div>
+<div class="pk"><b>Stream</b>packets on the rung, with a header and a payload CRC-8</div>
 <div class="en"><b>End packet</b>end flag, own packet</div>
 </div>
 <p class="meta">On rungs 0 to 3 the announce and guard add about 50 to 70 ms of delay. On rungs 4 to 7 they fit inside the wait to fill the first packet. A header-only end packet is 104 ms on air at rung 7, 52 ms at rung 6 and 26 ms at rung 5.</p>
@@ -185,9 +185,9 @@ footer a,section a{color:var(--blue)}
 <tbody>
 <tr><td>0</td><td>Rung ID in 7–4; requested rung in 3–0, <code>0xF</code> for no request</td></tr>
 <tr><td>1</td><td>Announce in 7, end in 6, sequence modulo 64 in 5–0. On rung 0, even and odd sequence numbers are the two halves of a frame.</td></tr>
-<tr><td>2</td><td>CRC-8 over bytes 0 and 1: polynomial <code>0x07</code>, initial value <code>0xA1</code> for format version 1, no final XOR</td></tr>
+<tr><td>2</td><td>CRC-8 over bytes 0 and 1: polynomial <code>0x07</code>, initial value <code>0xA2</code> for format version 2, no final XOR</td></tr>
 </tbody></table></div>
-<p class="meta" style="margin-top:10px">A failed header check conceals that packet's frames but keeps the timing. A valid header naming another rung ends the over.</p>
+<p class="meta" style="margin-top:10px">A failed header check conceals that packet's frames but keeps the timing. A valid header naming another rung ends the over. Packets carrying audio append a separate CRC-8 over the audio bytes, with the same polynomial and initial value <code>0x00</code>. Update both boards for ADR version 2.</p>
 </div>
 </div>
 </section>
@@ -200,15 +200,15 @@ footer a,section a{color:var(--blue)}
 <li>The receiver records the SNR of every packet, the announce included, and takes the minimum over the over.</li>
 <li>It requests the fastest rung whose 1 % threshold plus 3 dB is at or below that minimum.</li>
 <li>A request faster than the rung just received needs a complete over, with data, that lost no packets.</li>
-<li>More than 3 % of packets lost, or an announce with no data after it, forces at least one rung slower.</li>
+<li>More than 3 % packet loss, including failed payload checks, or an announce with no data after it, forces at least one rung slower.</li>
 <li>The request rides in every header of the receiver's next over. The transmitter uses it if it was heard since its own last over and is at most 30 s old; otherwise it falls back to rung 7.</li>
 <li>No hysteresis. It is deferred until a held-level test shows flapping, and would then apply to step-up only.</li>
 </ul>
 </div>
 <div>
-<h2>Audio gate: no CRC, so SNR decides</h2>
-<p>Frames play while the packet is still arriving, and the chip reports SNR only at the end of the packet. Each frame is judged by the newest reading in hand: its own packet's for the last frame, the previous packet's for earlier frames, and the announce's for the first packet of an over. Below the gate the frame is concealed. On rung 0 both halves must pass.</p>
-<p>The gate now sits 1.25 dB below the selection threshold (commit 26fbfcd); before that it equalled the threshold. On rungs 3 to 7 the first packet of a sudden fade can still play all but its last frame: 40 ms on rung 3, 120 ms on rungs 4 and 5, 220 ms on rung 6, 280 ms on rung 7.</p>
+<h2>Payload check and early-frame audio gate</h2>
+<p>The last frame waits for the payload check. On rung 0 both half-packet checks must pass. Earlier frames in a packed packet can play before its check arrives, so they use the previous packet's SNR, or the announce's SNR at the start of the over.</p>
+<p>The early-frame gate sits 1.25 dB below the measured rung threshold. On rungs 3 to 7 the first packet of a sudden fade can still play all but its last frame: 40 ms on rung 3, 120 ms on rungs 4 and 5, 220 ms on rung 6, 280 ms on rung 7.</p>
 <p class="meta">Controls: console <code>A</code> or the ADR button on the radio screen switch mode when the radio is idle; <code>0</code>–<code>7</code> pin the transmitted rung and <code>U</code> unpins.</p>
 </div>
 </div>
@@ -252,7 +252,7 @@ footer a,section a{color:var(--blue)}
 <tbody></tbody>
 <caption>Rungs 0 and 3 were short pinned A → B runs, one over per setting. At 29.5 and 30.2 dB the rung 7 announce was lost, so nothing played.</caption>
 </table></div>
-<div class="note"><p><b>Before keeping 1.25 dB:</b> characterise the gate on every rung at cells chosen by measured PER near 1 % and 10 %. The limits proposed to the implementer were corrupt frames played at most 0.5 % of frames sent at the 1 % cell and at most 2 % at the 10 % cell. The single overs above, at settings that gave 7 % and 8 % PER in Phase 3, played corrupt frames equal to 14 % and 10 % of frames sent. If one rung fails, give it a smaller offset rather than lowering all of them.</p></div>
+<div class="note"><p><b>Version 1 results:</b> at settings that gave 7 % and 8 % PER in Phase 3, single overs on rungs 0 and 3 played corrupt frames equal to 14 % and 10 % of frames sent. Version 2 uses the payload check for the last frame, including the single-frame rungs and the split frame on rung 0. See <a href="../ADR_PLAN.md">plan section 9.2</a> for the follow-up.</p></div>
 </div>
 </section>
 
@@ -278,9 +278,8 @@ footer a,section a{color:var(--blue)}
 
 <section class="band" id="open">
 <div class="wrap">
-<h2>Open items: two measurements, then housekeeping</h2>
+<h2>Open items</h2>
 <ul class="rules">
-<li><b>Gate offset per rung.</b> Characterise at measured 1 % and 10 % PER cells, plus 30 % on rungs 6 and 7, from one per-frame trace replayed offline for offsets from 0 to 2 dB. Decide the offset, per rung if needed, and have the owner listen to rung 7 near its cliff.</li>
 <li><b>Steadiness near boundaries.</b> Hold more settings, at 4, 8, 10, 14, 16, 20 and 22 dB where the two directions disagreed in the sweep, with controls at 0, 12, 18 and 26 dB. Add hysteresis only if a boundary flaps.</li>
 <li><b>Speech coverage.</b> One B → A clip, and one on a middle rung such as 2 or 4.</li>
 <li><b>Memory.</b> Stack and heap high-water marks in ADR mode have not been read since Phase 1.</li>
@@ -295,21 +294,21 @@ footer a,section a{color:var(--blue)}
 <footer class="band" id="sources">
 <div class="wrap">
 <h3 style="margin-top:0;color:var(--ink)">Sources</h3>
-<p>In <code>zephyr_app/</code>: <a href="../ADR_PLAN.md"><code>ADR_PLAN.md</code></a> (sections 4 and 5), <a href="../src/adr_format.c"><code>src/adr_format.c</code></a> (ladder and thresholds), <a href="../src/adr_policy.c"><code>src/adr_policy.c</code></a> (request rules), <a href="../src/adr_stream.c"><code>src/adr_stream.c</code></a> (gate), <a href="adr_phase3_cabled_per.csv"><code>docs/adr_phase3_cabled_per.csv</code></a>, <a href="adr_phase4_bench.csv"><code>docs/adr_phase4_bench.csv</code></a> and <a href="adr_gate_stability.csv"><code>docs/adr_gate_stability.csv</code></a>. Time on air per packet is from <code>tests/adr</code> <code>ladder</code> with a 3-byte header. LoRa rate is the nominal SF × BW / 2<sup>SF</sup> × 4/5.</p>
+<p>In <code>zephyr_app/</code>: <a href="../ADR_PLAN.md"><code>ADR_PLAN.md</code></a> (sections 4 and 5), <a href="../src/adr_format.c"><code>src/adr_format.c</code></a> (ladder and thresholds), <a href="../src/adr_policy.c"><code>src/adr_policy.c</code></a> (request rules), <a href="../src/adr_stream.c"><code>src/adr_stream.c</code></a> (gate), <a href="adr_phase3_cabled_per.csv"><code>docs/adr_phase3_cabled_per.csv</code></a>, <a href="adr_phase4_bench.csv"><code>docs/adr_phase4_bench.csv</code></a> and <a href="adr_gate_stability.csv"><code>docs/adr_gate_stability.csv</code></a>. Time on air per packet is from <code>tests/adr</code> <code>ladder</code> with a 3-byte header and a 1-byte payload check. LoRa rate is the nominal SF × BW / 2<sup>SF</sup> × 4/5.</p>
 </div>
 </footer>
 
 <script>
 {
 const R=[
-{id:0,sf:5,name:'Opus 64K',short:'64K',fam:'o',kbps:64,band:'Fullband',fms:60,fb:480,fpp:'½ (2 packets)',pb:243,toa:34,aud:60,cx:1,lda:8.5,rssi:-110,prev:-110.3,s1:-1.75,s10:-2.53},
-{id:1,sf:6,name:'Opus 48K',short:'48K',fam:'o',kbps:48,band:'Fullband',fms:40,fb:240,fpp:'1',pb:243,toa:28,aud:40,cx:3,lda:11.5,rssi:-113,prev:-113.2,s1:-4,s10:-5.12},
-{id:2,sf:7,name:'Opus 24K',short:'24K',fam:'o',kbps:24,band:'Wideband',fms:40,fb:120,fpp:'1',pb:123,toa:26,aud:40,cx:3,lda:14,rssi:-115,prev:-115.7,s1:-7,s10:-7.95},
-{id:3,sf:8,name:'Opus 16K',short:'16K',fam:'o',kbps:16,band:'Wideband',fms:40,fb:80,fpp:'2',pb:163,toa:58,aud:80,cx:3,lda:18,rssi:-119,prev:-118.6,s1:-10.25,s10:-10.80},
-{id:4,sf:9,name:'Opus 12K',short:'12K',fam:'o',kbps:12,band:'Narrowband',fms:40,fb:60,fpp:'4',pb:243,toa:149,aud:160,cx:3,lda:20.2,rssi:-121,prev:null,s1:-13,s10:-13.56},
-{id:5,sf:10,name:'Opus 6K',short:'6K',fam:'o',kbps:6,band:'Narrowband',fms:40,fb:30,fpp:'4',pb:123,toa:149,aud:160,cx:5,lda:23.5,rssi:-124,prev:null,s1:-15.75,s10:-16.57},
-{id:6,sf:11,name:'Codec2 3200',short:'C2 3200',fam:'c',kbps:3.2,band:'Narrowband, 8 kHz',fms:20,fb:8,fpp:'12',pb:99,toa:226,aud:240,cx:null,lda:26.5,rssi:-127,prev:null,s1:-19.25,s10:-19.57},
-{id:7,sf:12,name:'Codec2 1600',short:'C2 1600',fam:'c',kbps:1.6,band:'Narrowband, 8 kHz',fms:40,fb:8,fpp:'8',pb:67,toa:309,aud:320,cx:null,lda:29,rssi:-129,prev:null,s1:-21.25,s10:-22.21}
+{id:0,sf:5,name:'Opus 64K',short:'64K',fam:'o',kbps:64,band:'Fullband',fms:60,fb:480,fpp:'½ (2 packets)',pb:244,toa:34,aud:60,cx:1,lda:8.5,rssi:-110,prev:-110.3,s1:-1.75,s10:-2.53},
+{id:1,sf:6,name:'Opus 48K',short:'48K',fam:'o',kbps:48,band:'Fullband',fms:40,fb:240,fpp:'1',pb:244,toa:28,aud:40,cx:3,lda:11.5,rssi:-113,prev:-113.2,s1:-4,s10:-5.12},
+{id:2,sf:7,name:'Opus 24K',short:'24K',fam:'o',kbps:24,band:'Wideband',fms:40,fb:120,fpp:'1',pb:124,toa:26,aud:40,cx:3,lda:14,rssi:-115,prev:-115.7,s1:-7,s10:-7.95},
+{id:3,sf:8,name:'Opus 16K',short:'16K',fam:'o',kbps:16,band:'Wideband',fms:40,fb:80,fpp:'2',pb:164,toa:58,aud:80,cx:3,lda:18,rssi:-119,prev:-118.6,s1:-10.25,s10:-10.80},
+{id:4,sf:9,name:'Opus 12K',short:'12K',fam:'o',kbps:12,band:'Wideband',fms:40,fb:60,fpp:'4',pb:244,toa:149,aud:160,cx:3,lda:20.2,rssi:-121,prev:null,s1:-13,s10:-13.56},
+{id:5,sf:10,name:'Opus 6K',short:'6K',fam:'o',kbps:6,band:'Narrowband',fms:40,fb:30,fpp:'4',pb:124,toa:149,aud:160,cx:5,lda:23.5,rssi:-124,prev:null,s1:-15.75,s10:-16.57},
+{id:6,sf:11,name:'Codec2 3200',short:'C2 3200',fam:'c',kbps:3.2,band:'Narrowband, 8 kHz',fms:20,fb:8,fpp:'12',pb:100,toa:226,aud:240,cx:null,lda:26.5,rssi:-127,prev:null,s1:-19.25,s10:-19.57},
+{id:7,sf:12,name:'Codec2 1600',short:'C2 1600',fam:'c',kbps:1.6,band:'Narrowband, 8 kHz',fms:40,fb:8,fpp:'8',pb:68,toa:309,aud:320,cx:null,lda:29,rssi:-129,prev:null,s1:-21.25,s10:-22.21}
 ];
 R.forEach(r=>{r.lvl=-101-r.lda;r.rate=r.sf*1000/2**r.sf*0.8;r.col=r.fam==='o'?'var(--blue)':'var(--red)'});
 const mi=v=>(v<0?'−':'')+Math.abs(v);
@@ -318,7 +317,7 @@ const fdb=v=>mi(Math.round(v*100)/100);
 
 document.querySelector('#t1 tbody').innerHTML=R.map(r=>`<tr><td class="n">${r.id}</td><td class="n">${r.sf}</td><td class="${r.fam==='o'?'op':'c2'}">${r.fam==='o'?'Opus '+r.kbps+' kbit/s':'Codec2 '+Math.round(r.kbps*1000)}</td><td>${r.band}</td><td class="n">${r.fms} ms · ${r.fb} B</td><td class="n">${r.fpp}</td><td class="n">${r.pb}</td><td class="n">${r.toa} / ${r.aud} ms</td><td class="n">${Math.round(r.toa/r.aud*100)} %</td><td class="n">${r.rate>=10?r.rate.toFixed(r.rate>=100?0:1):r.rate.toFixed(1)} kbit/s</td><td class="n">${r.cx??'—'}</td></tr>`).join('');
 
-document.querySelector('#t2 tbody').innerHTML=R.map(r=>`<tr><td class="n">${r.id}</td><td class="${r.fam==='o'?'op':'c2'}">${r.name}</td><td class="n">${r.lda}</td><td class="n">${f(r.lvl,1)}</td><td class="n">${mi(r.rssi)}</td><td class="n">${f(r.prev,1)}</td><td class="n"><b>${fdb(r.s1)}</b></td><td class="n">${fdb(r.s10)}</td><td class="n">${r.id===7?'—':fdb(r.s1+3)}</td><td class="n">${fdb(r.s1-1.25)}</td></tr>`).join('');
+document.querySelector('#t2 tbody').innerHTML=R.map(r=>`<tr><td class="n">${r.id}</td><td class="${r.fam==='o'?'op':'c2'}">${r.name}</td><td class="n">${r.lda}</td><td class="n">${f(r.lvl,1)}</td><td class="n">${mi(r.rssi)}</td><td class="n">${f(r.prev,1)}</td><td class="n"><b>${fdb(r.s1)}</b></td><td class="n">${fdb(r.s10)}</td><td class="n">${r.id===7?'—':fdb(r.s1+3)}</td><td class="n">${r.id<3?'—':fdb(r.s1-1.25)}</td></tr>`).join('');
 
 const G=[
 {rung:7,lda:'28',per:'0 %',overs:'3, A → B',sent:93,played:86,bad:0,gc:7},
@@ -370,10 +369,10 @@ const drawLadder=()=>{
   if(k>0)g+=`<line x1="${x1}" x2="${x1}" y1="${y}" y2="${Y(k-1)}" stroke="var(--mute)" stroke-width="1.5"/>`;
   if(k<7)g+=`<line x1="${X(thr(k))}" x2="${x0}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="2" stroke-dasharray="4 3"/>`;
   g+=`<line class="tread" x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="8"/>`;
-  g+=`<line x1="${X(gate(k))}" x2="${X(gate(k))}" y1="${y-7}" y2="${y+7}" stroke="${c}" stroke-width="2"/>`;
+  if(k>=3)g+=`<line x1="${X(gate(k))}" x2="${X(gate(k))}" y1="${y-7}" y2="${y+7}" stroke="${c}" stroke-width="2"/>`;
   g+=`<circle cx="${X(thr(k))}" cy="${y}" r="5" fill="var(--bg)" stroke="${c}" stroke-width="2.5"/>`;
   const val=mode==='dbm'?f(R[k].lvl,1):fdb(R[k].s1);
-  g+=`<text class="lab" x="${X(gate(k))-8}" y="${y+5}" text-anchor="end">${nar?R[k].short:R[k].name}<tspan class="sub" font-weight="400"> ${nar?'':'SF'+R[k].sf+' · '}${val}</tspan></text>`;
+  g+=`<text class="lab" x="${X(k>=3?gate(k):thr(k))-8}" y="${y+5}" text-anchor="end">${nar?R[k].short:R[k].name}<tspan class="sub" font-weight="400"> ${nar?'':'SF'+R[k].sf+' · '}${val}</tspan></text>`;
  }
  if(!nar){
   const ax=W-m.r,ay=Ht-m.b-40;

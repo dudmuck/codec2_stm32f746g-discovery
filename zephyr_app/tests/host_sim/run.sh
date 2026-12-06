@@ -17,6 +17,7 @@
 #          SIM_ADR_SNR_A/B= comma-separated per-over SNRs in quarter dB
 #          SIM_ADR_JITTER_QDB= per-packet spread around a scripted SNR
 #          SIM_DROP_ADR_A/B=announce|end|stream|header|fade|gate_at|gate_below
+#                           |payload|payload_right|check_byte|check_end
 #          SIM_DROP_ADR_A_OVER/B_OVER= optional 1-based over for the fault
 #          SIM_SPK=1        save what node b's speaker played (16-bit mono)
 # Logs: build/out/<tag>.a.log, <tag>.b.log

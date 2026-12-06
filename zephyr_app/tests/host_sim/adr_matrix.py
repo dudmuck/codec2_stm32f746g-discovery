@@ -51,20 +51,28 @@ def validate(rung, fault, release_ms):
         assert b["rx"] == a_overs[-1][1] and b["concealed"] == 0, (tag, b)
     elif fault == "end":
         assert a_overs[-1][1] <= b["rx"] <= a["tx"] and b["concealed"] == 0, (tag, b)
-    elif fault == "fade":
-        gated = 1 if rung == 0 else 2
-        assert b["concealed"] == b["gated"] == gated and b["rx"] + gated == a["tx"], (tag, b)
-        assert b["wrong_played"] == (0 if rung == 0 else 1), (tag, b)
-        assert b["good_concealed"] == (0 if rung == 0 else 2), (tag, b)
+    elif fault in {"fade", "payload", "payload_right", "check_byte", "check_end"}:
+        gated = int(fault == "fade" and rung == 3)
+        early = int(rung == 3 and fault != "check_end")
+        corrupt_early = int(early and fault in {"fade", "payload"})
+        assert b["gated"] == gated and b["concealed"] == 1 + gated, (tag, b)
+        assert b["rx"] + b["concealed"] == a["tx"], (tag, b)
+        assert b["wrong_played"] == corrupt_early and b["failed_packet_played"] == early, (tag, b)
+        assert b["good_concealed"] == gated + int(early or fault.startswith("check")), (tag, b)
+        if fault == "payload" and rung == 3:
+            log = (BUILD / "out" / f"{tag}.b.log").read_text()
+            assert re.search(r"^ADR RX end flag rung=3 frames=\d+ request=4\b", log, re.M), (tag, b)
     elif fault == "gate_below":
-        gated = 1 if rung == 0 else 2
+        gated = int(rung == 3)
         assert b["concealed"] == b["gated"] == b["good_concealed"] == gated, (tag, b)
         assert b["wrong_played"] == 0 and b["rx"] + gated == a["tx"], (tag, b)
     else:
         missing = (1 if rung == 0 else 2) if fault in {"header", "stream"} else 0
         assert b["concealed"] == missing and b["rx"] + missing == a["tx"], (tag, a, b)
     assert a["bad"] == a["overflow"] == b["overflow"] == 0, (tag, a, b)
-    assert b["bad"] == (fault == "fade"), (tag, b)
+    assert b["bad"] == (fault in {"fade", "payload", "payload_right"}), (tag, b)
+    assert b["payload_crc_fail"] == (fault in {"fade", "payload", "payload_right", "check_byte", "check_end"}), (tag, b)
+    assert a["payload_crc_fail"] == 0, (tag, a)
     assert (a["request_from_peer"] == 15) == (fault == "announce"), (tag, a)
     assert b["request_from_peer"] != 15, (tag, b)
     print(f"PASS {tag}", flush=True)
@@ -75,6 +83,8 @@ def main():
     cases += [(rung, fault, 0) for rung in (0, 3) for fault in ("stream", "header")]
     cases += [(rung, "fade", 0) for rung in (0, 3)]
     cases += [(rung, fault, 0) for rung in (0, 3) for fault in ("gate_at", "gate_below")]
+    cases += [(rung, "payload", 0) for rung in (0, 1, 2, 3)]
+    cases += [(0, "payload_right", 0), (0, "check_byte", 0), (3, "check_end", -40)]
     cases += [(3, "announce", 0), (3, "end", 0)]
     cases += [(rung, None, offset) for rung in (0, 7) for offset in (-67, 73)]
     with ThreadPoolExecutor(max_workers=6) as executor:

@@ -44,24 +44,37 @@ int adr_gate_snr(unsigned rung_id)
 	return adr_required_snr(rung_id) - 5;
 }
 
-unsigned adr_packet_bytes(const struct adr_rung *rung)
+unsigned adr_payload_bytes(const struct adr_rung *rung)
 {
-	return ADR_HEADER_BYTES + (rung->frames_per_packet ?
-		rung->frame_bytes * rung->frames_per_packet : rung->frame_bytes / 2);
+	return rung->frames_per_packet ?
+		rung->frame_bytes * rung->frames_per_packet : rung->frame_bytes / 2;
 }
 
-/* CRC-8/ATM (polynomial 0x07), with a seed dedicated to format version 1. */
-static uint8_t header_crc(const uint8_t *bytes)
+unsigned adr_packet_bytes(const struct adr_rung *rung)
 {
-	uint8_t crc = 0xa1;
+	return ADR_HEADER_BYTES + adr_payload_bytes(rung) + ADR_PAYLOAD_CHECK_BYTES;
+}
 
-	for (unsigned i = 0; i < ADR_HEADER_BYTES - 1; i++) {
+/* CRC-8/ATM, processed MSB first with no final XOR. */
+static uint8_t crc8(const uint8_t *bytes, unsigned len, uint8_t crc)
+{
+	for (unsigned i = 0; i < len; i++) {
 		crc ^= bytes[i];
 		for (unsigned bit = 0; bit < 8; bit++) {
 			crc = (crc << 1) ^ ((crc & 0x80) ? 0x07 : 0);
 		}
 	}
 	return crc;
+}
+
+uint8_t adr_payload_crc(const uint8_t *bytes, unsigned len)
+{
+	return crc8(bytes, len, 0);
+}
+
+static uint8_t header_crc(const uint8_t *bytes)
+{
+	return crc8(bytes, ADR_HEADER_BYTES - 1, 0xa2); /* Format version 2. */
 }
 
 void adr_header_encode(uint8_t *out, const struct adr_header *header)

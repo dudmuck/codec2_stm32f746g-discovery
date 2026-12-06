@@ -112,9 +112,13 @@ mode uses narrowband.
 
 `?` also shows the proposed request to the peer and the last request heard.
 The display shows these with the selected transmit rung. Rung selection
-can be pinned locally. `T` enables known test frames and counts corrupt frames that
-passed the SNR gate and intact frames that were concealed. The gate
-threshold is 1.25 dB below the measured threshold used for rung selection.
+can be pinned locally. ADR format v2 adds a CRC-8 byte to each packet carrying
+audio. The receiver checks it before playing the packet's last frame and
+scores a failed check as packet loss. Early frames on packed rungs use the
+preceding SNR reading with a gate 1.25 dB below the measured rung threshold.
+`?` reports failed payload checks and early frames played from those packets.
+`T` enables known test frames and counts corrupt frames played and intact
+frames concealed. Use format v2 firmware on both ADR stations.
 
 ### Rate ladder
 

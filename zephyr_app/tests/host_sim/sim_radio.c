@@ -258,7 +258,7 @@ static bool sim_adr_drop(unsigned sf, int snr)
 }
 
 /* Inject one named fault without changing the transmitter's timeline. */
-static bool inject_adr_fault(const struct adr_header *header, int *corrupt_at, int *snr)
+static bool inject_adr_fault(const struct adr_header *header, unsigned len, int *corrupt_at, int *snr)
 {
 	if (adr_fault == NULL || injected || (fault_over && fault_over != over_number)) {
 		return false;
@@ -266,11 +266,21 @@ static bool inject_adr_fault(const struct adr_header *header, int *corrupt_at, i
 	if (!header->announce && !header->end && strcmp(adr_fault, "header") == 0) {
 		*corrupt_at = ADR_HEADER_BYTES - 1;
 		injected = true;
-	} else if (!header->announce && !header->end && strcmp(adr_fault, "fade") == 0) {
-		*corrupt_at = ADR_HEADER_BYTES + 2;
-		*snr = -120;
-		injected = true;
 	} else if (!header->announce && !header->end &&
+		   (strcmp(adr_fault, "payload") == 0 ||
+		    (strcmp(adr_fault, "payload_right") == 0 && (header->seq & 1)) ||
+		    strcmp(adr_fault, "fade") == 0)) {
+		*corrupt_at = ADR_HEADER_BYTES + 2;
+		if (strcmp(adr_fault, "fade") == 0) {
+			*snr = -120;
+		}
+		injected = true;
+	} else if (!header->announce && len > ADR_HEADER_BYTES &&
+		   (strcmp(adr_fault, "check_byte") == 0 ||
+		    (header->end && strcmp(adr_fault, "check_end") == 0))) {
+		*corrupt_at = len - ADR_PAYLOAD_CHECK_BYTES;
+		injected = true;
+	} else if (!header->announce && !header->end && header->rung_id < ADR_RUNG_COUNT &&
 		   (strcmp(adr_fault, "gate_at") == 0 || strcmp(adr_fault, "gate_below") == 0)) {
 		/* Keep the content intact to distinguish gate concealment from loss. */
 		*snr = adr_required_snr(header->rung_id) - 5 - (strcmp(adr_fault, "gate_below") == 0);
@@ -313,7 +323,7 @@ static void *chip_tx_thread(void *arg)
 				snr = sim_packet_snr();
 				drop = sim_adr_drop(mod.sf, snr);
 			}
-			drop |= inject_adr_fault(&header, &corrupt_at, &snr);
+			drop |= inject_adr_fault(&header, len, &corrupt_at, &snr);
 		}
 		toa_us = (uint64_t)lr20xx_radio_lora_get_time_on_air_in_ms(&pkt, &mod) * 1000u;
 		/* preamble + sync (4.25 symbols) + header block (8 symbols) */

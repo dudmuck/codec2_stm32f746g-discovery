@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #define ADR_HEADER_BYTES 3
+#define ADR_PAYLOAD_CHECK_BYTES 1
 #define ADR_RUNG_COUNT 8
 #define ADR_SEQ_MASK 63
 #define ADR_REQUEST_NONE 15
@@ -39,6 +40,8 @@ const struct adr_rung *adr_rung_from_id(uint8_t id);
 int adr_required_snr(unsigned rung_id); /* quarter dB */
 int adr_gate_snr(unsigned rung_id);     /* quarter dB */
 unsigned adr_packet_bytes(const struct adr_rung *rung);
+unsigned adr_payload_bytes(const struct adr_rung *rung);
+uint8_t adr_payload_crc(const uint8_t *bytes, unsigned len);
 void adr_header_encode(uint8_t *out, const struct adr_header *header);
 bool adr_header_decode(struct adr_header *header, const uint8_t *in);
 

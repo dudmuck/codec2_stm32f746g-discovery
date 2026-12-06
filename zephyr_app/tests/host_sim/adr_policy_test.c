@@ -5,6 +5,15 @@
 
 int main(void)
 {
+	const uint8_t vector[] = "123456789";
+	const uint8_t v1_announce[] = { 0x7f, 0x80, 0xe5 };
+	const uint8_t v2_announce[] = { 0x7f, 0x80, 0xda };
+	struct adr_header header;
+
+	assert(adr_payload_crc(vector, sizeof(vector) - 1) == 0xf4);
+	assert(!adr_header_decode(&header, v1_announce));
+	assert(adr_header_decode(&header, v2_announce) && header.announce);
+
 	for (unsigned rung = 0; rung < ADR_RUNG_COUNT; rung++) {
 		assert(adr_gate_snr(rung) == adr_required_snr(rung) - 5);
 	}

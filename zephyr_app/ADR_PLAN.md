@@ -296,19 +296,20 @@ the owner's to confirm; the code should keep them easy to change.
 
 ### 4.1 Ladder: one bandwidth, SF5 to SF12
 
-1000 kHz, CR 4/5, 8-symbol preamble, explicit header, 3-byte application header
-(4.3), no LoRa CRC. From `tests/adr/build/ladder` built with `-DHDR=3`:
+1000 kHz, CR 4/5, 8-symbol preamble, explicit header, and no LoRa CRC.
+Full stream packets have a three-byte application header and a one-byte
+payload check (4.3). From `tests/adr/build/ladder` built with `-DHDR=4`:
 
 | rung | SF | codec | codec frame | frames per packet | payload | time on air / audio carried | level for 1 % error (3.3, 16 B) |
 |---|---|---|---|---|---|---|---|
-| 0 | 5 | Opus 64 kbit/s fullband | 60 ms, 480 B | half a frame (2 packets per frame) | 243 B | 34 / 60 ms | −110.3 measured |
-| 1 | 6 | Opus 48 kbit/s fullband | 40 ms, 240 B | 1 | 243 B | 28 / 40 ms | −113.2 measured |
-| 2 | 7 | Opus 24 kbit/s wideband | 40 ms, 120 B | 1 | 123 B | 26 / 40 ms | −115.7 measured |
-| 3 | 8 | Opus 16 kbit/s wideband | 40 ms, 80 B | 2 | 163 B | 58 / 80 ms | −118.6 measured |
-| 4 | 9 | Opus 12 kbit/s narrowband | 40 ms, 60 B | 4 | 243 B | 149 / 160 ms | about −121, not measured |
-| 5 | 10 | Opus 6 kbit/s narrowband | 40 ms, 30 B | 4 | 123 B | 149 / 160 ms | about −124, not measured |
-| 6 | 11 | Codec2 3200 | 20 ms, 8 B | 12 | 99 B | 226 / 240 ms | about −127, not measured |
-| 7 | 12 | Codec2 1600 | 40 ms, 8 B | 8 | 67 B | 309 / 320 ms | about −130, not measured |
+| 0 | 5 | Opus 64 kbit/s fullband | 60 ms, 480 B | half a frame (2 packets per frame) | 244 B | 34 / 60 ms | −110.3 measured |
+| 1 | 6 | Opus 48 kbit/s fullband | 40 ms, 240 B | 1 | 244 B | 28 / 40 ms | −113.2 measured |
+| 2 | 7 | Opus 24 kbit/s wideband | 40 ms, 120 B | 1 | 124 B | 26 / 40 ms | −115.7 measured |
+| 3 | 8 | Opus 16 kbit/s wideband | 40 ms, 80 B | 2 | 164 B | 58 / 80 ms | −118.6 measured |
+| 4 | 9 | Opus 12 kbit/s wideband | 40 ms, 60 B | 4 | 244 B | 149 / 160 ms | about −121, not measured |
+| 5 | 10 | Opus 6 kbit/s narrowband | 40 ms, 30 B | 4 | 124 B | 149 / 160 ms | about −124, not measured |
+| 6 | 11 | Codec2 3200 | 20 ms, 8 B | 12 | 100 B | 226 / 240 ms | about −127, not measured |
+| 7 | 12 | Codec2 1600 | 40 ms, 8 B | 8 | 68 B | 309 / 320 ms | about −130, not measured |
 
 Why one bandwidth: a rung change is then only an SF change, the chip's SNR
 reading means the same thing on every rung, side detectors remain usable later,
@@ -365,7 +366,7 @@ Two details that are easy to get wrong:
   `_bytes_per_frame`, `frames_per_sec`, `lora_payload_length`, `sf_at_500KHz`,
   `selected_bitrate`, all set once in `main.c`) describes both.
 
-### 4.3 Header
+### 4.3 Packet format
 
 Three bytes at the start of every packet, announce and stream alike. It comes
 first because the receive FIFO threshold interrupt hands over the start of a
@@ -376,11 +377,13 @@ decoding before the first frame.
 |------|--------|
 | 0 | Rung ID in bits 7–4, requested rung in bits 3–0. Value `0xf` means no request. |
 | 1 | Announce in bit 7, end in bit 6, sequence number modulo 64 in bits 5–0. Announce has sequence zero. Stream sequencing starts at zero. On rung 0, even and odd sequence numbers identify the first and second halves of a frame. |
-| 2 | CRC-8 over bytes 0 and 1, polynomial `0x07`, initial value `0xa1` for format version 1, processed MSB first without a final XOR. |
+| 2 | CRC-8 over bytes 0 and 1, polynomial `0x07`, initial value `0xa2` for format version 2, processed MSB first without a final XOR. |
+| Last (audio packets only) | CRC-8 over the audio payload, polynomial `0x07`, initial value `0x00`, processed MSB first without a final XOR. |
 
 A packet whose header check fails contributes no audio (conceal with the
 codec's loss concealment) but keeps the timing. A valid header naming a
 different rung than the receiver is on ends the over.
+The new header seed causes the receiver to reject version 1 ADR packets.
 
 **The end flag always has a packet of its own.** The transmitter completes the
 current packet and sends an end packet with any remaining whole frames. With
@@ -414,7 +417,7 @@ Rules around that:
 
 - Step down at once; step up only after the margin has held for a whole over.
 - If more than a few percent of an over's packets were lost or failed the
-  header check, request at least one rung slower than the one used, whatever
+  header or payload check, request at least one rung slower than the one used, whatever
   the SNR says.
 - No fresh request, or no reply heard between two of this station's own overs:
   use the start rung. Default start rung is 7, so the first over of a
@@ -495,25 +498,15 @@ noise. The receiver cannot simply judge a packet by its SNR:
 - the chip's SNR for a packet exists only at RX_DONE (`LR20xx_service()` in
   `radio/lr20xx.c`).
 
-The exception is the last frame of a packet. It is complete only when the
-packet is, and the radio thread reads the last FIFO bytes and the packet
-status in the same pass. On rungs 0 to 2 a packet holds one frame or half of
-one, so there every frame can wait for its own packet's SNR at no cost in
-delay. The decode loop has to wait for the packet's done record before that
-frame; today it decodes as soon as the bytes are in the buffer.
+**Format version 2 (decision 9 in section 7):** the last frame waits for
+RX_DONE and uses the payload check. Rungs 1 and 2 carry one frame per
+packet, and rung 0 requires both half-packet checks for a complete frame.
+Missing packets and failed headers also cause concealment (4.3).
 
-**Decided by the owner on 2026-12-05 (decision 8 of section 7): gate by SNR.**
-It costs no payload and no delay, so the packet format stays that of 4.3 and
-frames are still decoded while the packet arrives:
-
-1. Header check fails, or the packet does not arrive: conceal its frames
-   (4.3).
-2. Otherwise judge each frame by the newest SNR reading in hand when it is
-   decoded: its own packet's for the last frame of a packet, the previous
-   packet's for the others, the announce's for the first packet of an over.
-   Conceal when that reading falls below the audio gate threshold. The
-   gate threshold is 1.25 dB below the measured SNR threshold for rung
-   selection. The selection policy still applies its 3 dB margin.
+On packed rungs 3 to 7, early frames use the previous packet's SNR, or the
+announce's SNR for the first packet. The gate threshold is 1.25 dB below
+the measured SNR threshold for rung selection. The selection policy
+applies its 3 dB margin and counts payload check failures as packet loss.
 
 On rungs 3 to 7 this lets through the first packet of a sudden fade, all but
 its last frame: 40 ms of audio on rung 3, 120 ms on rungs 4 and 5, 220 ms on
@@ -1247,26 +1240,23 @@ Two findings led to decision 9.
 **The SNR gate does not separate good frames from bad near the limit**
 (section 5, `docs/adr_gate_stability.csv`):
 
-| gate | where | frames | corrupt frames played | intact frames muted |
+| version 1 gate | where | frames | corrupt frames played | intact frames muted |
 |---|---|---:|---:|---:|
 | at the 1 % threshold | all rungs, cells nearest 10 % error | 1,083 | 0 | 983 |
-| 1.25 dB lower (now) | rung 0, LDA 9.5 dB | 42 | 6 | 11 |
-| 1.25 dB lower (now) | rung 3, LDA 18.5 dB | 62 | 6 | 24 |
-| 1.25 dB lower (now) | rung 7, LDA 28 dB | 189 | 0 | 7 |
+| 1.25 dB lower | rung 0, LDA 9.5 dB | 42 | 6 | 11 |
+| 1.25 dB lower | rung 3, LDA 18.5 dB | 62 | 6 | 24 |
+| 1.25 dB lower | rung 7, LDA 28 dB | 189 | 0 | 7 |
 
 The error cliff is about 1 dB wide (phase 3 table), which is also about the
 spread of the per-packet readings, so no offset fixes both columns. In
 automatic use the 3 dB margin keeps a steady link away from this region; it
 matters in a fade and when a rung is pinned.
 
-**The rate policy does not see damaged payloads.** `rx_quality.lost` counts
-missing packets, packets of the wrong length and failed header checks
-(`note_missing()` and `service_packet()` in `src/adr_stream.c`). A packet
-whose header passes and whose payload is damaged counts as received. The
-header is 3 bytes of 67 to 243, so near the limit most damaged packets are of
-that kind. The "more than 3 % lost" rule and the "no lost packet before a
-faster request" rule see little of the damage, and the choice of rung rests on
-the SNR table alone.
+**The version 1 rate policy did not see damaged payloads.** `rx_quality.lost`
+counted missing packets, packets of the wrong length and failed header
+checks. Damage to the audio payload could pass the header check, so it had
+little effect on the "more than 3 % lost" and "no loss before a faster
+request" rules.
 
 The change adds one CRC-8 byte at the end of every stream packet that carries
 frames, computed over the payload. `ladder` built with `-DHDR=4` gives the
@@ -1280,19 +1270,69 @@ check a new seed (format version 2), as 4.3 provides for.
 2. Rungs 3 to 7: the last frame of each packet likewise. The earlier frames
    are played before the check byte arrives and keep the SNR gate.
 3. Policy: a packet that fails the check counts as lost.
-4. Statistics: count frames played from packets that later failed the check.
-   This gives the number of wrong frames played without test mode.
+4. Statistics: count early frames played from packets that failed the check.
+   Without test mode this counts frames exposed to packet damage. Test mode
+   determines which individual frames were corrupt.
 
-A CRC-8 passes one damaged packet in 256.
+CRC-8 detects single-bit errors. If errors produce uniformly distributed
+check results, about one in 256 damaged packets passes by chance. Damage
+to the check byte can also cause an intact audio frame to be concealed.
 
 *Exit:* in test mode at the cells nearest 1 % and 10 % packet error on every
 rung: rungs 0 to 2 play no corrupt frame and mute no intact one, apart from
 the 1-in-256 residue; rungs 3 to 7 are counted and recorded per rung. Take a
 reference reading at LDA 0 dB first: the held-level session suggests the
-bench had moved by 1 to 2 dB. The simulation gets a fault that damages the
-payload and leaves the SNR high (`inject_adr_fault()` in `sim_radio.c` has
-none), and the policy test shows that such damage above 3 % requests a slower
-rung. The host ADR tests and the fixed-rate matrix pass.
+bench had moved by 1 to 2 dB. The simulator injects payload damage at
+strong SNR and verifies a slower request when losses exceed 3 %.
+The host ADR tests and the fixed-rate matrix must pass.
+
+**Version 2 cabled bench results.** Board A sent numbered frames to Board B
+at 917.6 MHz on PA row 8, through the marked 20 dB pad and LDA. Both
+directions played every frame in each 0 dB LDA reference over, with
+median signal RSSI of −101 dBm. Many Phase 3 settings had higher loss
+than before, so the benchmark added stronger cells. The table uses the
+measured settings nearest each target after pooling repeated overs at the
+same attenuation. Packet error rate (PER) includes missing audio packets,
+unusable headers and failed payload checks. It excludes the announce and
+an empty end packet. See the [per-over CSV](docs/adr_payload_crc_bench.csv).
+
+| Rung | Target PER | LDA | Observed PER | Frames sent | CRC failures | Early frames from failed packets | Corrupt played | Intact concealed |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 1% | 8 dB | 1.00% | 100 | 2 | 0 | 0 | 0 |
+| 0 | 10% | 8.6 dB | 7.14% | 133 | 18 | 0 | 0 | 0 |
+| 1 | 1% | 8 dB | 1.00% | 300 | 3 | 0 | 0 | 3 |
+| 1 | 10% | 10.6 dB | 7.50% | 200 | 14 | 0 | 0 | 13 |
+| 2 | 1% | 14 dB | 2.00% | 150 | 3 | 0 | 0 | 0 |
+| 2 | 10% | 14.5 dB | 7.50% | 200 | 14 | 0 | 0 | 0 |
+| 3 | 1% | 17.1 dB | 1.00% | 200 | 1 | 1 | 0 | 1 |
+| 3 | 10% | 17.4 dB | 7.00% | 200 | 7 | 7 | 1 | 3 |
+| 4 | 1% | 19.4 dB | 0.00% | 300 | 0 | 0 | 0 | 0 |
+| 4 | 10% | 20.2 dB | 7.58% | 525 | 10 | 27 | 9 | 29 |
+| 5 | 1% | 22.4 dB | 0.00% | 300 | 0 | 0 | 0 | 0 |
+| 5 | 10% | 22.6 dB | 10.00% | 200 | 4 | 12 | 4 | 12 |
+| 6 | 1% | 25 dB | 2.00% | 600 | 1 | 11 | 1 | 1 |
+| 6 | 10% | 26 dB | 7.69% | 301 | 1 | 11 | 2 | 12 |
+| 7 | 1% | 28.2 dB | 2.63% | 300 | 1 | 7 | 7 | 21 |
+| 7 | 10% | 28.5 dB | 10.53% | 150 | 2 | 14 | 3 | 37 |
+
+Across all test levels, rungs 0 to 2 played 2,730 of 3,266 frames with
+zero corrupt frames played. They concealed 139 intact frames, including
+three of 300 on rung 1 at 1% packet loss. All three frames matched their
+expected content and failed their payload check. The zero-intact-mute
+exit criterion was therefore missed. On packed rungs the early frames
+still depend on the SNR gate and can pass before the checksum or be
+concealed even when the packet passes it.
+
+One rung 6 over at LDA 25.6 dB failed every observed stream header check. The repeat
+at that setting lost 4 of 51 audio packets. At LDA 20 dB the stronger rung 6
+control played all 601 frames with zero CRC failures. The CSV retains
+all three overs.
+
+The simulator passed the header version and CRC reference checks, the
+strong-SNR payload and end-packet corruption cases, and the request for a
+slower rung when losses exceeded 3%. The ADR and nine fixed-rate host
+regressions passed. Both boards were returned to fixed 16K on PA row 8,
+with the LDA restored to 60 dB.
 
 ### 9.3 Steadier choice of rung
 
