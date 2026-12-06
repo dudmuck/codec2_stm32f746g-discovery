@@ -113,6 +113,36 @@ can be pinned locally. `T` enables known test frames and counts corrupt frames t
 passed the SNR gate and intact frames that were concealed. The gate
 threshold is 1.25 dB below the measured threshold used for rung selection.
 
+### Rate ladder
+
+Every rung uses 1000 kHz, CR 4/5 and a 3-byte ADR header, so a rung change
+is only an SF change. Each over starts with an announce on SF12 that names
+the rung. The receiver records the SNR of every packet and, in its next
+over, requests the fastest rung whose threshold is at least 3 dB below the
+over's weakest reading.
+
+| Rung | SF | Codec | Frames per packet | Level at 1 % PER (dBm) | SNR threshold (dB) |
+|-----:|---:|-------|------------------:|-----------------------:|-------------------:|
+| 0 | 5 | Opus 64 kbit/s | ½ (2 packets) | −109.5 | −1.75 |
+| 1 | 6 | Opus 48 kbit/s | 1 | −112.5 | −4 |
+| 2 | 7 | Opus 24 kbit/s | 1 | −115.0 | −7 |
+| 3 | 8 | Opus 16 kbit/s | 2 | −119.0 | −10.25 |
+| 4 | 9 | Opus 12 kbit/s | 4 | −121.2 | −13 |
+| 5 | 10 | Opus 6 kbit/s | 4 | −124.5 | −15.75 |
+| 6 | 11 | Codec2 3200 | 12 | −127.5 | −19.25 |
+| 7 | 12 | Codec2 1600 | 8 | −130.0 | −21.25 |
+
+The SNR thresholds are the Phase 3 cabled 1 % packet-error points that the
+firmware uses (`src/adr_format.c`). The levels are −101 dBm, the reading on
+PA row 8 with the attenuator at 0 dB, minus the attenuator setting at the
+1 % point. Phases 0 to 4 of [ADR_PLAN.md](ADR_PLAN.md) are complete.
+
+[docs/adr_report.html](docs/adr_report.html) is a report on ADR: the ladder
+chart, the codec and packet table, sensitivity and thresholds, the rate
+policy and audio gate, the Phase 4 sweep, the held-level and gate follow-up
+results, calibration notes and the open items. Open it in a browser:
+GitHub shows only its source.
+
 ### ADR bench measurement
 
 | Key | Action |
