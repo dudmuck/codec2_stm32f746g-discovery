@@ -409,7 +409,8 @@ Receiver-driven, one over behind:
    of section 6.
 2. It uses the 10th percentile of valid packet readings (9.3), calculated
    from a quarter-dB histogram. It picks the fastest rung whose required
-   SNR plus margin is at or below that reading.
+   SNR plus margin is at or below that reading. Section 9.4 gives the
+   active thresholds after comparing both receivers.
 3. It sends that as the requested rung in every packet of its own next over.
 4. A station about to transmit uses the last requested rung it received, if it
    is fresh (start with 30 s).
@@ -1479,6 +1480,73 @@ A → B clip gave Opus a slight subjective edge, and the B → A clips
 sounded about equally clear. Opus is a general-audio codec, while Codec2
 is designed for speech. The clips establish no consistent speech
 preference. [Listening CSV](docs/adr_rung_speech.csv)
+
+**Board A as receiver.** Repeat measurements used the same 20 dB pad,
+LDA and PA row 8 at 917.6 MHz with full v2 packet lengths. Both
+directions received all 67 reference packets at 0 dB LDA with median
+signal RSSI of −101 dBm. The SNR difference on rungs 0 and 3 exceeded
+0.5 dB, so the reverse run covered all eight rungs. The firmware uses
+the more cautious SNR from the near-1% measurements for each rung.
+These are empirical operating thresholds. A 200-packet cell has a
+wide confidence interval for a 1% error rate.
+
+| Rung | Board A RX LDA | Errors / packets | PER | Board A median SNR | Earlier Board B threshold | Active threshold |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 3.3 dB | 9 / 600 | 1.5% | +2.25 dB | −1.75 dB | +2.25 dB |
+| 1 | 7.0 dB | 1 / 200 | 0.5% | −1.50 dB | −4.00 dB | −1.50 dB |
+| 2 | 11.9 dB | 4 / 200 | 2.0% | −6.00 dB | −7.00 dB | −6.00 dB |
+| 3 | 14.3 dB | 6 / 600 | 1.0% | −9.00 dB | −10.25 dB | −9.00 dB |
+| 4 | 17.4 dB | 1 / 200 | 0.5% | −12.00 dB | −13.00 dB | −12.00 dB |
+| 5 | 21.1 dB | 3 / 200 | 1.5% | −15.50 dB | −15.75 dB | −15.50 dB |
+| 6 | 24.7 dB | 2 / 200 | 1.0% | −19.00 dB | −19.25 dB | −19.00 dB |
+| 7 | 27.5 dB | 3 / 200 | 1.5% | −21.75 dB | −21.25 dB | −21.25 dB |
+
+The same-session rung 0 control at 4.7 dB LDA measured 0.5% A → B
+versus 6% B → A. The reverse repeat with packet tracing off gave 4%,
+and the RX_DONE-only trial gave 4.5%. The trial used the same LDA
+settings and gave comparable PER, so the standard measurement path
+was restored. At rung 3 and LDA 15.3 dB, the matched results were
+0% A → B and 3.5% B → A. Both directions also diverged from the
+earlier sensitivity readings at some settings. The 95% Wilson
+intervals are 0.79–2.83% for the selected rung 0 cell and 0.46–2.16%
+for rung 3. The pooled entries use the median of the trial medians
+for SNR. [Calibration CSV](docs/adr_board_a_per.csv)
+
+**Antenna path changes.** The owner fitted antennas on both shields and
+the radios used PA row 0. The owner then added a nominal 30 dB pad at
+Board B's antenna between overs. After that run, the owner moved Board B
+and disconnected its logic analyzer. The two changes happened together.
+
+| Path | A → B signal RSSI | B → A signal RSSI | Frames played / sent | Settled rung A → B / B → A |
+|---|---:|---:|---:|---:|
+| Stationary antennas | −35 to −33 dBm | −37 to −35 dBm | 162 / 162 | 0 / 0 |
+| Board B with 30 dB pad | −61 to −59 dBm | −62 to −61 dBm | 159 / 162 | 0 / 0 |
+| Board B moved, pad fitted | −80 to −78 dBm | −83 to −78 dBm | 186 / 186 | 0 / 1 |
+
+A request for rung 1 followed the last padded B → A over, which
+concealed two frames. At the new position, B acquired a request for
+rung 2 and then rung 1, with every frame played. The first transmission
+after a pause can start on rung 7 while the radios exchange requests.
+
+The unshielded 28 s B → A control used rung 7 and played 700/700
+frames. Packet SNR ranged from +2.25 to +6.5 dB, with a median of
++4.5 dB. A second 28 s over with hand-shielding cues played 700/700
+at a packet SNR of −3.5 to +8.0 dB, with a median of +6.0 dB. The
+operator confirmed shielding after the second run. Both overs ended
+with a received end flag and a request for rung 1. The next three
+pairs delivered 161/162 frames with one concealed frame in the first
+B → A rung 0 over. Both directions ended on rung 0.
+
+In a confirmed 60 s repeat, B started with the antenna shielded and
+the owner cleared it while B was keyed. The first and last 16 data
+packets had median SNR of +4.125 and +6.5 dB and median signal RSSI of
+−78 and −72.5 dBm, respectively. Board A played all 1,500 frames, received
+the end flag, and requested rung 1. The next B → A over used rung 1
+and the following one used rung 0. The measured fade stayed well above
+the rung 7 threshold, so this run verified continuity with margin.
+The three follow-up pairs played 162/162 frames. Both boards returned
+to idle fixed 16K on boot PA row 8, with antennas fitted and the 30 dB
+pad still at Board B. [Antenna CSV](docs/adr_antenna_fade.csv)
 
 ### 9.5 Ladder options
 

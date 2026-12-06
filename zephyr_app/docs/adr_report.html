@@ -136,7 +136,7 @@ footer a,section a{color:var(--blue)}
 <span><i class="k-red"></i>Codec2 rungs</span>
 <span><i class="k-gate"></i>early-frame SNR gate on rungs 3–7</span>
 </div>
-<p class="meta">Height is codec bit rate on a log scale. Signal levels are estimated as −101 dBm minus the attenuator setting; the SNR view uses the firmware thresholds directly.</p>
+<p class="meta">Height is codec bit rate on a log scale. The signal-level view shows the Phase 3 Board B estimate. The SNR view uses the active firmware thresholds.</p>
 </div>
 </div>
 
@@ -155,13 +155,13 @@ footer a,section a{color:var(--blue)}
 <section class="band" id="thresholds">
 <div class="wrap">
 <h2>Sensitivity and thresholds: measured on this hardware, 200 packets per cell</h2>
-<p>Board A transmitted unique numbered packets at each rung's full length on PA row 8, at 917.6 MHz, through a 20 dB pad and the step attenuator. Board B scored them by content, so wrong packets count as errors as well as missing ones. The firmware selects rungs by the chip's SNR reading, not by level, so the SNR columns are the ones it uses.</p>
+<p>Board A transmitted unique numbered packets at each rung's full length on PA row 8, at 917.6 MHz, through a 20 dB pad and the step attenuator. Board B scored them by content, so wrong packets count as errors as well as missing ones. The measured SNR columns are the Phase 3 comparison. The request and gate columns reflect the active policy.</p>
 <div class="scroll"><table id="t2">
 <thead><tr><th class="n">Rung</th><th>Codec</th><th class="n">Attenuator at 1 %, dB</th><th class="n">Level at 1 %, dBm</th><th class="n">Chip RSSI at 1 %, dBm</th><th class="n">Earlier rig, dBm</th><th class="n">SNR at 1 %, dB</th><th class="n">SNR at 10 %, dB</th><th class="n">Requested from, dB</th><th class="n">Early-frame gate, dB</th></tr></thead>
 <tbody></tbody>
-<caption>Level = −101 dBm (both receivers' reading on row 8 at 0 dB) minus the attenuator setting. Earlier rig: 16-byte packets at 915 MHz from the signal generator, rungs 0 to 3 only. The table shows the 1 % threshold + 3 dB for staying or slowing. A faster request adds another 1 dB. Both use the 10th-percentile packet SNR. Rung 7 is the fallback and needs no request.</caption>
+<caption>Level = −101 dBm (both receivers' reading on row 8 at 0 dB) minus the attenuator setting. Earlier rig: 16-byte packets at 915 MHz from the signal generator, rungs 0 to 3 only. The last two columns use the current conservative thresholds from both receivers. The measured columns preserve Phase 3 Board B results. A faster request adds another 1 dB. Both use the 10th-percentile packet SNR. Rung 7 is the fallback and needs no request.</caption>
 </table></div>
-<p style="margin-top:16px">The Phase 3 10 % point sits only 0.3 to 1.1 dB below the 1 % point on each rung. The early-frame gate on rungs 3 to 7 sits 1.25 dB below the measured 1 % point.</p>
+<p style="margin-top:16px">The Phase 3 10 % point sits only 0.3 to 1.1 dB below the 1 % point on each rung. The active early-frame gate on rungs 3 to 7 sits 1.25 dB below the calibrated rung threshold. Section 9.4 repeats the near-1 % measurements on Board A.</p>
 </div>
 </section>
 
@@ -263,6 +263,8 @@ footer a,section a{color:var(--blue)}
 <h2>Calibration: SNR is the working scale, dBm is within about 1 dB</h2>
 <ul class="rules">
 <li><b>Bench.</b> 20 dB fixed pad plus a Vaunix LDA-802EH calibrated at 917.6 MHz, 0.1 dB steps. Both boards boot on PA row 8 (−9 dBm power field, low-power PA).</li>
+<li><b>Receiver calibration.</b> Section 9.4 tested Board A on every rung. The active thresholds use the more cautious result from the two receivers. <a href="adr_board_a_per.csv">Calibration results</a>.</li>
+<li><b>Antenna path changes.</b> After the pad and move, ADR settled at rung 0 A → B and rung 1 B → A. In the confirmed 60 s B → A antenna shielding and clearing test, all 1,500 frames played on rung 7. The next B → A overs used rungs 1 and 0. <a href="adr_antenna_fade.csv">Antenna results</a>.</li>
 <li><b>Reference.</b> Row 8 at 0 dB reads −101 dBm signal RSSI in both directions. The chip's own medians at the 1 % cells agree with −101 dBm minus the setting to within 1 dB.</li>
 <li><b>Signal generator tie points</b>, 16-byte packets, 1 % PER: SF8 / 1000 kHz at −119.63 dBm on Board B and −119.17 on Board A; SF7 / 500 kHz at −119.75 and −119.33. Board A is 0.4 to 0.5 dB less sensitive.</li>
 </ul>
@@ -282,7 +284,6 @@ footer a,section a{color:var(--blue)}
 <h2>Open items</h2>
 <ul class="rules">
 <li><b>Rung 0 end flag.</b> Some short overs at 3–4 dB LDA ended by timeout with every audio frame played.</li>
-<li><b>Changing path.</b> The antenna fading check requires the owner to change the RF hookup.</li>
 <li><b>Memory.</b> Stack and heap high-water marks in ADR mode have not been read since Phase 1.</li>
 <li><b>Boot mode.</b> The firmware boots in fixed mode; a build option to boot into ADR is the owner's call.</li>
 <li><b>Plan text.</b> Sections 2, 4.5, 6, 7 (decision 5) and 8 of <code>ADR_PLAN.md</code> describe the starting state, and one trace is cited from a <code>/tmp</code> path.</li>
@@ -311,6 +312,7 @@ const R=[
 {id:6,sf:11,name:'Codec2 3200',short:'C2 3200',fam:'c',kbps:3.2,band:'Narrowband, 8 kHz',fms:20,fb:8,fpp:'12',pb:100,toa:226,aud:240,cx:null,lda:26.5,rssi:-127,prev:null,s1:-19.25,s10:-19.57},
 {id:7,sf:12,name:'Codec2 1600',short:'C2 1600',fam:'c',kbps:1.6,band:'Narrowband, 8 kHz',fms:40,fb:8,fpp:'8',pb:68,toa:309,aud:320,cx:null,lda:29,rssi:-129,prev:null,s1:-21.25,s10:-22.21}
 ];
+const policySNR=[2.25,-1.5,-6,-9,-12,-15.5,-19,-21.25];
 R.forEach(r=>{r.lvl=-101-r.lda;r.rate=r.sf*1000/2**r.sf*0.8;r.col=r.fam==='o'?'var(--blue)':'var(--red)'});
 const mi=v=>(v<0?'−':'')+Math.abs(v);
 const f=(v,d)=>v==null?'—':mi(+v.toFixed(d));
@@ -318,7 +320,7 @@ const fdb=v=>mi(Math.round(v*100)/100);
 
 document.querySelector('#t1 tbody').innerHTML=R.map(r=>`<tr><td class="n">${r.id}</td><td class="n">${r.sf}</td><td class="${r.fam==='o'?'op':'c2'}">${r.fam==='o'?'Opus '+r.kbps+' kbit/s':'Codec2 '+Math.round(r.kbps*1000)}</td><td>${r.band}</td><td class="n">${r.fms} ms · ${r.fb} B</td><td class="n">${r.fpp}</td><td class="n">${r.pb}</td><td class="n">${r.toa} / ${r.aud} ms</td><td class="n">${Math.round(r.toa/r.aud*100)} %</td><td class="n">${r.rate>=10?r.rate.toFixed(r.rate>=100?0:1):r.rate.toFixed(1)} kbit/s</td><td class="n">${r.cx??'—'}</td></tr>`).join('');
 
-document.querySelector('#t2 tbody').innerHTML=R.map(r=>`<tr><td class="n">${r.id}</td><td class="${r.fam==='o'?'op':'c2'}">${r.name}</td><td class="n">${r.lda}</td><td class="n">${f(r.lvl,1)}</td><td class="n">${mi(r.rssi)}</td><td class="n">${f(r.prev,1)}</td><td class="n"><b>${fdb(r.s1)}</b></td><td class="n">${fdb(r.s10)}</td><td class="n">${r.id===7?'—':fdb(r.s1+3)}</td><td class="n">${r.id<3?'—':fdb(r.s1-1.25)}</td></tr>`).join('');
+document.querySelector('#t2 tbody').innerHTML=R.map(r=>`<tr><td class="n">${r.id}</td><td class="${r.fam==='o'?'op':'c2'}">${r.name}</td><td class="n">${r.lda}</td><td class="n">${f(r.lvl,1)}</td><td class="n">${mi(r.rssi)}</td><td class="n">${f(r.prev,1)}</td><td class="n"><b>${fdb(r.s1)}</b></td><td class="n">${fdb(r.s10)}</td><td class="n">${r.id===7?'—':fdb(policySNR[r.id]+3)}</td><td class="n">${r.id<3?'—':fdb(policySNR[r.id]-1.25)}</td></tr>`).join('');
 
 const G=[
 {rung:7,lda:'28',per:'0 %',overs:'3, A → B',sent:93,played:86,bad:0,gc:7},
@@ -350,11 +352,11 @@ const drawLadder=()=>{
  const W=S.clientWidth,Ht=S.clientHeight,nar=W<520;
  if(!W)return;
  const m={l:6,r:12,t:16,b:44};
- const dom=mode==='dbm'?[-142,-100]:[-33,4];
+ const dom=mode==='dbm'?[-142,-100]:[-33,9];
  const X=v=>m.l+(v-dom[0])/(dom[1]-dom[0])*(W-m.l-m.r);
  const lb=Math.log(1.3),ub=Math.log(78);
  const Y=k=>m.t+(ub-Math.log(R[k].kbps))/(ub-lb)*(Ht-m.t-m.b);
- const thr=k=>mode==='dbm'?R[k].lvl:R[k].s1;
+ const thr=k=>mode==='dbm'?R[k].lvl:policySNR[k];
  const req=k=>thr(k)+3,gate=k=>thr(k)-1.25;
  const step=nar?10:5;
  let g='';
@@ -372,12 +374,12 @@ const drawLadder=()=>{
   g+=`<line class="tread" x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="8"/>`;
   if(k>=3)g+=`<line x1="${X(gate(k))}" x2="${X(gate(k))}" y1="${y-7}" y2="${y+7}" stroke="${c}" stroke-width="2"/>`;
   g+=`<circle cx="${X(thr(k))}" cy="${y}" r="5" fill="var(--bg)" stroke="${c}" stroke-width="2.5"/>`;
-  const val=mode==='dbm'?f(R[k].lvl,1):fdb(R[k].s1);
+  const val=mode==='dbm'?f(R[k].lvl,1):fdb(policySNR[k]);
   g+=`<text class="lab" x="${X(k>=3?gate(k):thr(k))-8}" y="${y+5}" text-anchor="end">${nar?R[k].short:R[k].name}<tspan class="sub" font-weight="400"> ${nar?'':'SF'+R[k].sf+' · '}${val}</tspan></text>`;
  }
  if(!nar){
   const ax=W-m.r,ay=Ht-m.b-40;
-  g+=`<text x="${ax}" y="${ay}" text-anchor="end" class="sub">${mode==='dbm'?'1 % PER: −109.5 dBm at 64 kbit/s,':'1 % PER: −1.75 dB at 64 kbit/s,'}</text><text x="${ax}" y="${ay+18}" text-anchor="end" class="sub">${mode==='dbm'?'−130 dBm at 1.6 kbit/s':'−21.25 dB at 1.6 kbit/s'}</text>`;
+  g+=`<text x="${ax}" y="${ay}" text-anchor="end" class="sub">${mode==='dbm'?'1 % PER: −109.5 dBm at 64 kbit/s,':'Active threshold: +2.25 dB at 64 kbit/s,'}</text><text x="${ax}" y="${ay+18}" text-anchor="end" class="sub">${mode==='dbm'?'−130 dBm at 1.6 kbit/s':'−21.25 dB at 1.6 kbit/s'}</text>`;
  }
  S.innerHTML=g;
 };

@@ -56,7 +56,7 @@ def check_static(name, snr_a, snr_b, rung_a, rung_b):
 
 def check_ramp():
     ramp = [32, 8, 0, -6, -12, -18, -24, -30, -36, -42, -48, -54, -60,
-            -66, -72, -76, -68, -60, -52, -44, -36, -28, -20, -12, -4, 4, 12, 32]
+            -66, -72, -76, -68, -60, -52, -44, -36, -28, -20, -12, -4, 4, 12, 32, 32]
     a, b = run_case("ramp", ramp, ramp, turns=2 * len(ramp))
     for node in (a, b):
         assert node.transmitted[1] == 0 and node.transmitted[-1] == 0, (a, b)
@@ -87,7 +87,7 @@ def check_touch_commands():
 
 
 def check_fade():
-    snr = [32, 32, -28]
+    snr = [32, 32, -23]
     a, b = run_case("fade", snr, snr, turns=10)
     for node in (a, b):
         assert node.transmitted == [7, 0, 0, 3, 3], (a, b)
@@ -134,9 +134,9 @@ def main():
     cases = {
         "strong": lambda: check_static("strong", 32, 32, 0, 0),
         "weak": lambda: check_static("weak", -76, -76, 7, 7),
-        "held fast boundary": lambda: check_fixed_boundary("fixed_fast", 5, 0),
-        "held mid boundary": lambda: check_fixed_boundary("fixed_mid", -29, 3),
-        "held Codec2 boundary": lambda: check_fixed_boundary("fixed_codec", -65, 6),
+        "held fast boundary": lambda: check_fixed_boundary("fixed_fast", 21, 0),
+        "held mid boundary": lambda: check_fixed_boundary("fixed_mid", -24, 3),
+        "held Codec2 boundary": lambda: check_fixed_boundary("fixed_codec", -64, 6),
         "asymmetric": lambda: check_static("asymmetric", -45, 32, 5, 0),
         "ramp": check_ramp,
         "fade": check_fade,

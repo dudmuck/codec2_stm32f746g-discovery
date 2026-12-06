@@ -67,16 +67,17 @@ int main(void)
 	assert(adr_policy_request(ADR_START_RUNG, &over) == ADR_START_RUNG);
 
 	struct adr_over_quality noisy = { .ended = true, .packets = 11 };
+	int step_up = adr_required_snr(0) + 16;
 
 	assert(adr_policy_request(1, &noisy) == ADR_REQUEST_NONE);
-	adr_policy_record_snr(&noisy, 4);
+	adr_policy_record_snr(&noisy, step_up - 5);
 	for (int i = 0; i < 9; i++) {
-		adr_policy_record_snr(&noisy, 12);
+		adr_policy_record_snr(&noisy, step_up + 3);
 	}
 	assert(adr_policy_request(1, &noisy) == 1);
-	adr_policy_record_snr(&noisy, 12);
+	adr_policy_record_snr(&noisy, step_up + 3);
 	assert(adr_policy_request(1, &noisy) == 0);
-	adr_policy_record_snr(&noisy, 4);
+	adr_policy_record_snr(&noisy, step_up - 5);
 	assert(adr_policy_request(1, &noisy) == 1);
 
 	puts("PASS ADR policy");

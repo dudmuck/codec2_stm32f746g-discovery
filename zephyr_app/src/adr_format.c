@@ -31,8 +31,8 @@ const struct adr_rung *adr_rung_from_id(uint8_t id)
 
 int adr_required_snr(unsigned rung_id)
 {
-	/* Phase 3 cabled 1% PER fit, rounded up to the nearest quarter dB. */
-	static const int8_t limits[ADR_RUNG_COUNT] = { -7, -16, -28, -41, -52, -63, -77, -85 };
+	/* Conservative near-1% PER SNR for the two cabled receivers (plan §9.4). */
+	static const int8_t limits[ADR_RUNG_COUNT] = { 9, -6, -24, -36, -48, -62, -76, -85 };
 
 	return limits[rung_id];
 }
