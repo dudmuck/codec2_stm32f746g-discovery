@@ -107,8 +107,10 @@ A station starts on rung 7 and uses a fresh request from the peer on its
 next transmission. The other board follows the announce and returns to
 rendezvous at the end of the over. Press `0` through `7` to pin your
 transmitted rung, or `U` to return to adaptive selection. `?` prints
-ADR counters. ADR rung 4 uses wideband Opus at 12K. The fixed-rate 12K
-mode uses narrowband.
+ADR counters. Automatic ADR uses rungs 1 through 7, with Opus 48K as its
+fastest rate. Pin rung 0 to transmit ADR Opus 64K. With ADR off, all nine
+fixed Opus rates remain available. ADR rung 4 uses wideband Opus at 12K.
+The fixed-rate 12K mode uses narrowband.
 
 `?` also shows the proposed request to the peer and the last request heard.
 The display shows these with the selected transmit rung. Rung selection

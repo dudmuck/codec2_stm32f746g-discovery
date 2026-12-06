@@ -144,6 +144,9 @@ static void *script(void *arg)
 	if (manual_adr) {
 		app_post_cmd('0' + (is_a ? rate : (rate + 1) % 8));
 	}
+	if (adaptive && is_a && strchr(flags, 'P')) {
+		app_post_cmd('0');
+	}
 	bool measure = manual_adr && strchr(flags, 'M') != NULL;
 
 	if (measure) {

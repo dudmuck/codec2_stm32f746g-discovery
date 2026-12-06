@@ -1,5 +1,6 @@
 #include "adr_policy.h"
 
+#define ADR_FASTEST_AUTO_RUNG 1U
 #define SNR_MARGIN_QDB 12
 #define STEP_UP_MARGIN_QDB 4
 #define MAX_PACKET_LOSS_PERCENT 3
@@ -10,7 +11,7 @@ unsigned adr_policy_tx_rung(unsigned pin, unsigned request, bool heard, uint32_t
 		return pin;
 	}
 	if (heard && request < ADR_RUNG_COUNT && age_ms <= ADR_REQUEST_MAX_AGE_MS) {
-		return request;
+		return request < ADR_FASTEST_AUTO_RUNG ? ADR_FASTEST_AUTO_RUNG : request;
 	}
 	return ADR_START_RUNG;
 }
@@ -47,7 +48,7 @@ unsigned adr_policy_request(unsigned received_rung, const struct adr_over_qualit
 	}
 	int snr = tenth_percentile_snr(quality);
 
-	for (unsigned i = 0; i < ADR_RUNG_COUNT; i++) {
+	for (unsigned i = ADR_FASTEST_AUTO_RUNG; i < ADR_RUNG_COUNT; i++) {
 		int margin = SNR_MARGIN_QDB + (i < received_rung ? STEP_UP_MARGIN_QDB : 0);
 
 		if (snr >= adr_required_snr(i) + margin) {

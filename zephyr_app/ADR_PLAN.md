@@ -4,8 +4,9 @@ Written 2026-12-04 as a hand-off. It assumes no knowledge of the session that
 produced it. Read sections 1 to 4 before touching code; sections 5 to 8 are the
 work.
 
-State on 2026-12-05: phases 0 to 4 are complete and their results are recorded
-in section 5. Section 9 is the work that remains.
+State on 2026-12-06: phases 0 to 4 are complete and their results are recorded
+in section 5. Sections 9.1 to 9.4 have their results recorded too. What
+remains is 9.5, which the owner decided on 2026-12-06, and 9.6.
 
 Terms used throughout:
 
@@ -1139,9 +1140,12 @@ Logic analyzer: DreamSourceLab U3Pro through
    after measuring the SNR gate. The new packet format lets the receiver
    mute damaged frames on rungs 0 to 2 and count damaged payloads in the
    rate policy. Earlier frames on rungs 3 to 7 still use the SNR gate.
-10. **Ladder changes** (9.5): let ADR stop at rung 1 and keep rung 0 for
-    pinning (recommended for speech), or leave rung 0 in automatic use as
-    now. Opus 32K on rung 2 and a Codec2 700C rung: not recommended now.
+10. **Ladder changes** (9.5): decided 2026-12-06. Automatic ADR uses rung 1
+    (Opus 48K) as its fastest rung. Rung 0 (Opus 64K) stays in the ladder and
+    is used only when pinned. No Opus 32K on rung 2 and no Codec2 700C rung.
+    The owner's condition: with ADR off, every Opus rate stays available for
+    manual operation, that is the nine fixed rates from 6K to 96K (point 3 of
+    section 1).
 
 ## 8. Risks
 
@@ -1169,7 +1173,8 @@ repeated no bench measurement.
 
 The four points of section 1 are met on the cabled bench. The work below is
 what the review found, in the order to do it. The owner approved 9.2
-(decision 9 in section 7). The ladder options in 9.5 await decision 10.
+(decision 9 in section 7) and decided the ladder options of 9.5
+(decision 10).
 
 ### 9.1 Opus audio bandwidth per rung
 
@@ -1559,22 +1564,89 @@ The radio side of the ladder needs no change:
   for them at margins of 10, 5 and 2 ms.
 - The steps between rungs measured 2.2 to 4 dB and follow from the SF grid.
 
-Options, for decision 10:
+**Decided by the owner on 2026-12-06 (decision 10 of section 7).** The three
+options and what was decided:
 
-1. **Rung 0 (Opus 64K at SF5).** For speech, 64 kbit/s is not audibly better
-   than 48, and rung 0 runs at Opus complexity 1 where rung 1 runs at 3.
-   Rung 0 fails 2.25 dB of SNR, about 3 dB of level, before rung 1.
-   Recommended for speech: ADR requests rung 1 at most, and rung 0 stays
-   available by pinning.
-2. **Opus 32K on rung 2.** It fits SF7 at 33 of 40 ms on air, 7 ms to spare
-   where the ladder asks for 10. It needs the gap measured in 9.4 item 1.
-   After 9.1 the gain is small. Not recommended unless the listening of 9.1
-   finds 24K fullband lacking.
-3. **Codec2 700C at SF12 / 500 kHz**, about 3 dB more range. The announce has
-   to reach as far as the slowest rung, so the rendezvous setting would move
-   there too and every announce would last 208 ms, not 104. A reading taken
-   at 500 kHz is also 3 dB higher than one at 1000 kHz for the same signal,
-   so the policy would have to convert. Not recommended now.
+1. **Rung 0 (Opus 64K at SF5): automatic ADR stops at rung 1; rung 0 is used
+   only when pinned.** The reasons, with the measurements of 9.1 to 9.4:
+   - No gain for speech is on record. In the cabled speech check the owner
+     described rungs 0 and 1 in the same words, and in 9.1 heard no
+     difference between wideband and fullband at 24K. The two rungs have not
+     been compared directly.
+   - Rung 0 needs 3.75 dB more SNR than rung 1 (+2.25 against −1.5 dB, the
+     thresholds of 9.4; the first version had 2.25 dB between them).
+   - Rung 0 is the rung that depends most on the direction. Board A receives
+     it 4 dB worse than Board B (+2.25 against −1.75 dB) and the cause is not
+     known; rungs 5 to 7 agree within 0.5 dB.
+   - Over antennas with a strong signal, rung 0 from B to A played 180 of 184
+     frames. Rung 0 from A to B played 253 of 253, and rungs 1 and 2 from B to
+     A played 175 of 175 (`docs/adr_antenna_fade.csv`; a small sample).
+   - A rung 0 frame travels as two packets and needs both, and its encoder
+     runs at complexity 1 where rung 1 runs at 3.
+2. **Opus 32K on rung 2: not adopted.** It fits SF7 at 33 of 40 ms on air,
+   7 ms to spare where the ladder asks for 10, also with the check byte. The
+   queue measurement of 9.4 covered rungs 4 to 7 only, and the listening of
+   9.1 found nothing lacking at 24K.
+3. **Codec2 700C at SF12 / 500 kHz: not adopted.** It gives about 3 dB more
+   range. The announce has to reach as far as the slowest rung, so the
+   rendezvous setting would move there too and every announce would last
+   208 ms, not 104. A reading taken at 500 kHz is also 3 dB higher than one
+   at 1000 kHz for the same signal, so the policy would have to convert. In
+   the antenna tests of 9.4 no receiver asked for a rung slower than 2.
+
+**The owner's condition: manual operation keeps every Opus rate.** With ADR
+off the operator chooses among the nine fixed rates, 6K, 8K, 12K, 16K, 24K,
+32K, 48K, 64K and 96K, on the start screen or with console keys `0` to `8`
+(`select_rate()` and `rate_cfg` in `src/main.c`). They use the fixed-rate
+radio settings, not the ladder's, and a different rate needs a restart (`R`),
+as before ADR. This is point 3 of section 1. The change below must not remove
+or alter any of them, and rates that are not ADR rungs (8K, 32K, 96K) stay
+fixed rates only.
+
+Work:
+
+1. In `adr_policy.c`, make rung 1 the fastest rung of automatic operation,
+   with one constant. `adr_policy_request()` never asks for rung 0, and
+   `adr_policy_tx_rung()` answers a request for rung 0 with rung 1 unless a
+   rung is pinned. Rung 0 stays in `adr_ladder`, a receiver still accepts
+   it, and keys `0` to `7` still pin any rung. The packet format does not
+   change.
+2. Update the host tests that expect rung 0 on a strong link
+   (`adr_policy_test.c`, `adr_adaptive.py`). Add two cases: a strong link
+   settles on rung 1 in both directions; with rung 0 pinned on one station
+   its audio is played and the other station still asks for rung 1.
+3. Leave the fixed-rate path as it is (the owner's condition).
+4. Say in `README.md` and in the console help that ADR chooses among rungs 1
+   to 7 and that rung 0 is reached by pinning.
+
+*Exit:* the host ADR tests pass with the new expectations, and the nine
+fixed rates pass unchanged. On the cabled bench at LDA 0 dB, ten settled
+overs in each direction all use rung 1. With rung 0 pinned on one board, its
+overs are played in full. With ADR off, fixed 64K passes audio in both
+directions.
+
+The boundary table of 9.3 was measured with the thresholds of the first
+version. The thresholds of 9.4 are higher by 2.5 dB on rung 1, by 1 to
+1.25 dB on rungs 2 to 4 and by 0.25 dB on rungs 5 and 6, so the boundaries
+now lie at lower LDA settings than that table shows.
+
+**Host results.** The policy unit test, all 15 adaptive scenarios,
+all 31 manual ADR cases, and all nine fixed Opus rates passed.
+
+**Bench results.** With a marked 20 dB pad, 0 dB LDA, and boot PA row 8,
+all ten settled overs in each direction used rung 1. Both receivers
+requested rung 1 and played all 350 frames per direction. When A pinned
+rung 0, B played all 46 frames across the two pinned overs and kept
+requesting rung 1. B's two adaptive replies stayed on rung 1 and A
+played all 70 frames. There were no concealed frames or payload check
+failures in these runs. [ADR bench CSV](docs/adr_fastest_rung_bench.csv)
+
+With ADR off, numbered fixed 64K audio passed 50/50 frames A → B and
+49/49 frames B → A, with zero drops, duplicates, corrupt frames, gaps,
+or receive overflows. Both receivers also reached speaker playback
+with the normal Opus codec path and zero speaker overruns. Real-codec
+overs logged occasional `TX_SLOW` warnings for cycles of 63–67 ms
+against the 60 ms frame period.
 
 ### 9.6 Housekeeping
 

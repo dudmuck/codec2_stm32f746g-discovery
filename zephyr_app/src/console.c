@@ -74,6 +74,7 @@ static void print_help(void)
 	printf("  K: thread stack usage\r\n");
 #ifdef CONFIG_APP_ADR
 	printf("  A: ADR on/off   0..7: pin TX rung   U: adaptive TX\r\n");
+	printf("    ADR auto: rungs 1..7   rung 0: pin only\r\n");
 	printf("  In ADR: V packet trace, M measure RX, G packet burst, I measurement profile\r\n");
 	printf("  J: use repeating ABC... payload for capture and replay\r\n");
 	printf("  P: next bench PA row   p: restore row 0\r\n");

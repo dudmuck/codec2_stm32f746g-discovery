@@ -5,6 +5,7 @@
 #          D node b also keys up during node a's first over
 #          A manual ADR, using the rate argument as a rung index
 #          N adaptive ADR, alternating SIM_ADR_TURNS overs (default 8)
+#          P with N pins node a to rung 0
 #          C with N collides the first two transmissions
 #          E with N starts with two closely spaced overs from A
 #          W exercises touchscreen commands while receiving, transmitting and idle
