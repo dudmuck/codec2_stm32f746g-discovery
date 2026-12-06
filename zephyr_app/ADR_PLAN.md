@@ -4,6 +4,9 @@ Written 2026-12-04 as a hand-off. It assumes no knowledge of the session that
 produced it. Read sections 1 to 4 before touching code; sections 5 to 8 are the
 work.
 
+State on 2026-12-05: phases 0 to 4 are complete and their results are recorded
+in section 5. Section 9 is the work that remains.
+
 Terms used throughout:
 
 - **over**: one push-to-talk transmission, from key-up to release.
@@ -52,7 +55,7 @@ ADR work on this branch.
 | Codec2 | Submodule at `codec2/`, 310777b (1.2.0-108), upstream `main` on 2026-12-04; the only change since 96e8a19 is a README. Not built into anything yet. |
 | Bench hardware | Both Discovery boards have LR2021 shields fitted and show in `pyocd list` (ST-Link 066EFF3837334D4E43111933 and 0672FF545554827867064554). The R&S SMBV is on USB (`0aad:005f`). The attenuator is a Vaunix Lab Brick LDA-802EH (`041f:121b`; 0 to 120 dB in 0.1 dB steps), driven with `/mnt/foo/vaunix_lda/lda.py` (read its README, and set a floor). **No RF cables are connected yet.** |
 | Host simulation, `zephyr_app/tests/host_sim` | Runs the real `stream.c`, `main.c`, radio layer and Semtech driver on Linux against a simulated LR2021; two processes make a link. All nine fixed rates pass with AddressSanitizer and UBSan. The simulated chip encodes assumptions about FIFO interrupt behaviour that have not been compared with the real chip. |
-| ADR experiments, `zephyr_app/tests/adr` | `ladder.c` (which codec fits which LoRa setting) and `opus_switch_test.c` (Opus switching at run time). `./build.sh` builds both. |
+| ADR experiments, `zephyr_app/tests/adr` | `ladder.c` (which codec fits which LoRa setting) and `opus_switch_test.c` (Opus switching at run time). `opus_bandwidth.c` (audio bandwidth libopus picks per ladder rate, section 9.1) was added after phase 4. `./build.sh` builds all three. |
 
 `zephyr_app/README.md` describes the port: build, wiring, threads, files.
 
@@ -1135,6 +1138,14 @@ Logic analyzer: DreamSourceLab U3Pro through
    cost in payload or delay; phase 3 measures how well it works. Not chosen,
    kept as fall-backs: a check byte per group of frames on the slow rungs, or
    holding each packet until it is complete.
+9. **Check byte on the payload** (9.2): the owner approved one CRC-8 byte
+   on every stream packet that carries audio. This updates decision 8
+   after measuring the SNR gate. The new packet format lets the receiver
+   mute damaged frames on rungs 0 to 2 and count damaged payloads in the
+   rate policy. Earlier frames on rungs 3 to 7 still use the SNR gate.
+10. **Ladder changes** (9.5): let ADR stop at rung 1 and keep rung 0 for
+    pinning (recommended for speech), or leave rung 0 in automatic use as
+    now. Opus 32K on rung 2 and a Codec2 700C rung: not recommended now.
 
 ## 8. Risks
 
@@ -1150,3 +1161,209 @@ Logic analyzer: DreamSourceLab U3Pro through
 | Transmit rows 8 and 9 are off-label and were measured on one other board at 125 kHz | The two-board bench cannot reach the bottom rungs under attenuator control | Phase 3 bench checks. Row 6 or 7 with up to about 83 dB of cable loss still reaches about −120 dBm, enough for rungs 0 to 3 |
 | On rungs 3 to 7 most of the first packet of a sudden fade is played before its SNR is known | A burst of noise, 40 ms on rung 3 up to 280 ms on rung 7 | 4.6: counted in phase 3; check bytes if it is too much |
 | SF5 and SF6 behave differently from SF7 and up | Top rungs unreliable | Already used by today's 64K and 96K rates; confirm in phase 0 |
+
+## 9. Follow-up after the first version
+
+Written 2026-12-05 from a review of commit 960f65c, after phase 4. The review
+rebuilt the LoRa and FSK firmware (no warnings; internal RAM is 90.6 % used in
+the LoRa build) and ran the host tests from a fresh build: the policy test,
+`adr_matrix.py` (24 cases), `adr_adaptive.py` (14 cases) and the nine fixed
+rates all passed. It read the ADR sources and the three bench CSV files. It
+repeated no bench measurement.
+
+The four points of section 1 are met on the cabled bench. The work below is
+what the review found, in the order to do it. The owner approved 9.2
+(decision 9 in section 7). The ladder options in 9.5 await decision 10.
+
+### 9.1 Opus audio bandwidth per rung
+
+The audio bandwidth of each Opus rung is a cap left over from the time when
+every mode had its own sample rate. `get_mode_sample_rate()` and
+`get_bandwidth_for_rate()` in `opus_wrapper/opus_wrapper.c` make 6K to 12K
+narrowband, 16K and 24K wideband and 32K and up fullband, and
+`opus_wrapper_set_profile()` applies that. The encoder now always runs at
+48 kHz, so the cap is a free choice per rung. `tests/adr/build/opus_bandwidth`
+sets the encoder up as the firmware does (VOIP, voice, CBR, mono, the rung's
+complexity) and compares the cap with no cap:
+
+| rung | profile | firmware cap | libopus's choice without the cap | host CPU, uncapped / capped |
+|---|---|---|---|---|
+| 2 | Opus 24K | wideband (8 kHz), SILK | fullband (20 kHz), hybrid | 0.8 |
+| 3 | Opus 16K | wideband, SILK | super-wideband (12 kHz), hybrid | 0.8 |
+| 4 | Opus 12K | narrowband (4 kHz), SILK | wideband, SILK | 1.9 |
+
+Rungs 0, 1 and 5 come out the same with and without the cap. Lifting the cap
+costs nothing on the radio and needs no change to the packet format: the
+decoder takes the bandwidth from the Opus frame.
+
+What the experiment does not show:
+
+- How the modes sound. Its input is 8 kHz speech interpolated to 48 kHz, with
+  nothing above 4 kHz, and the fixed-point build has no bandwidth detection.
+  The table is the encoder's choice from the bit rate alone.
+- The cost on the board. Host times do not carry over: in phase 1 the board
+  encoded 12K narrowband and 16K wideband in nearly the same time (18.4 and
+  19.1 ms), where the host differs by much more.
+
+Work:
+
+1. Give each ADR rung its own maximum audio bandwidth (a field of
+   `struct adr_rung`, applied in `adr_codec_open()`). Leave the fixed rates as
+   they are, so that point 3 of section 1 is untouched.
+2. Add the three wider variants to the loopback sequence and time them on the
+   board as in phase 1: at least 175 frames of speech, worst encode plus
+   decode at most 60 % of the frame duration. If a variant is over, lower its
+   complexity and time it again.
+3. The owner compares each variant with its capped form by ear in loopback, on
+   speech from the microphone.
+
+*Exit:* each of rungs 2, 3 and 4 either uses the wider bandwidth, within the
+60 % budget and preferred by ear, or keeps its cap with the reason recorded
+here. The host ADR tests and the fixed-rate matrix still pass.
+
+### 9.2 A check byte on the payload
+
+Two findings led to decision 9.
+
+**The SNR gate does not separate good frames from bad near the limit**
+(section 5, `docs/adr_gate_stability.csv`):
+
+| gate | where | frames | corrupt frames played | intact frames muted |
+|---|---|---:|---:|---:|
+| at the 1 % threshold | all rungs, cells nearest 10 % error | 1,083 | 0 | 983 |
+| 1.25 dB lower (now) | rung 0, LDA 9.5 dB | 42 | 6 | 11 |
+| 1.25 dB lower (now) | rung 3, LDA 18.5 dB | 62 | 6 | 24 |
+| 1.25 dB lower (now) | rung 7, LDA 28 dB | 189 | 0 | 7 |
+
+The error cliff is about 1 dB wide (phase 3 table), which is also about the
+spread of the per-packet readings, so no offset fixes both columns. In
+automatic use the 3 dB margin keeps a steady link away from this region; it
+matters in a fade and when a rung is pinned.
+
+**The rate policy does not see damaged payloads.** `rx_quality.lost` counts
+missing packets, packets of the wrong length and failed header checks
+(`note_missing()` and `service_packet()` in `src/adr_stream.c`). A packet
+whose header passes and whose payload is damaged counts as received. The
+header is 3 bytes of 67 to 243, so near the limit most damaged packets are of
+that kind. The "more than 3 % lost" rule and the "no lost packet before a
+faster request" rule see little of the damage, and the choice of rung rests on
+the SNR table alone.
+
+The change adds one CRC-8 byte at the end of every stream packet that carries
+frames, computed over the payload. `ladder` built with `-DHDR=4` gives the
+same eight rungs, the same frames per packet and the same time on air to the
+millisecond; a second byte would change rungs 4 and 7 (4.6). Give the header
+check a new seed (format version 2), as 4.3 provides for.
+
+1. Rungs 0 to 2: a packet holds one frame or half of one, and that frame
+   already waits for RX_DONE (4.6). Mute it on the check byte, not on SNR.
+   This is exact and adds no delay.
+2. Rungs 3 to 7: the last frame of each packet likewise. The earlier frames
+   are played before the check byte arrives and keep the SNR gate.
+3. Policy: a packet that fails the check counts as lost.
+4. Statistics: count frames played from packets that later failed the check.
+   This gives the number of wrong frames played without test mode.
+
+A CRC-8 passes one damaged packet in 256.
+
+*Exit:* in test mode at the cells nearest 1 % and 10 % packet error on every
+rung: rungs 0 to 2 play no corrupt frame and mute no intact one, apart from
+the 1-in-256 residue; rungs 3 to 7 are counted and recorded per rung. Take a
+reference reading at LDA 0 dB first: the held-level session suggests the
+bench had moved by 1 to 2 dB. The simulation gets a fault that damages the
+payload and leaves the SNR high (`inject_adr_fault()` in `sim_radio.c` has
+none), and the policy test shows that such damage above 3 % requests a slower
+rung. The host ADR tests and the fixed-rate matrix pass.
+
+### 9.3 Steadier choice of rung
+
+- There is no hysteresis: one threshold serves for stepping up and for
+  staying. `adr_adaptive.py` at the Codec2 boundary, with ±1 dB of jitter per
+  packet, changes rung 3 times in ten settled overs against a target of 2
+  (seen again in the review). On the bench, five held levels gave two cases of
+  one change and back.
+- The policy judges an over by its lowest SNR reading. The lowest of many
+  readings is lower than the lowest of few, so a long over is judged more
+  severely than a short one at the same level, most of all on the fast rungs:
+  10 s is 333 packets on rung 0 and 31 on rung 7. The bench overs lasted about
+  1 s. This is expected from the statistics and has not been measured.
+
+Work:
+
+1. Measure first. At a held level, with the per-packet trace (`V`), run 1 s
+   and 30 s overs on rungs 0, 3 and 7 and record the lowest reading, the
+   median and the spread.
+2. If the lowest reading of a 30 s over lies more than 1 dB under that of a
+   1 s over, judge the over by a low percentile (4.4 allows the 10th). A
+   histogram in quarter-dB steps is enough.
+3. Ask for more before stepping up: the margin plus 1 dB (start value) for a
+   rung faster than the one just received, the margin alone to stay.
+   `adr_policy_request()` already has the received rung.
+
+*Exit:* on the bench, at held levels 1 dB apart across each of the seven
+boundaries and in both directions, at most two changes in ten settled overs
+and never three in a row; the simulation's three boundary cases meet the same
+target; at one level, 1 s and 30 s overs settle within one rung of each other.
+
+### 9.4 Tests the first version has not had
+
+1. **Long overs on the slow rungs.** Rungs 4 to 7 leave 11 to 14 ms per
+   packet. The transmitter queues a whole packet before keying. If the time
+   from TX done to the next TX start is longer than that, the queue
+   (`tx_queue`, 2048 bytes) and the audio delay grow through the over, and no
+   counter shows it until the queue overflows. Every test over lasted 1 to
+   10 s. Add the high-water mark of `tx_queued` to the `?` output, then run
+   60 s overs on rungs 4 to 7. *Exit:* the mark is the same after 60 s as
+   after 10 s and stays under two packets; `overflow=0`.
+2. **Speech on every rung over the radio, both directions.** By ear so far:
+   rungs 0 and 7, A to B. Include Opus 6K against Codec2 3200 on the same
+   speech; the ladder assumes rung 5 sounds better than rung 6 and nobody has
+   compared them.
+3. **ADR over antennas with a changing path**: a board moved, or a hand over
+   an antenna, during and between overs. All ADR evidence is from a steady
+   cable, and the 3 dB margin has not met fading. Transmit row 0. Record
+   rung, frames played, frames muted and the request for each over. Changing
+   the RF connections needs the owner's approval, as in phase 0.
+4. **Board A as receiver.** The thresholds were measured with A transmitting
+   and B receiving. Repeat the cells nearest 1 % on rungs 0, 3 and 7 the other
+   way. The SMBV tie points of the two boards differ by 0.4 to 0.5 dB in
+   level. If the SNR at 1 % differs by more than 0.5 dB, measure all eight
+   rungs on A and use the more cautious value.
+5. Optional: an asymmetric link on the bench. Row 9 is still unverified.
+
+### 9.5 Ladder options
+
+The radio side of the ladder needs no change:
+
+- At equal sensitivity the 1000 kHz setting carries more. SF8 / 1000 kHz and
+  SF7 / 500 kHz measured −119.6 and −119.8 dBm on Board B and −119.2 and
+  −119.3 dBm on Board A (section 5), and the first carries 8/7 as many bits.
+- Rungs 4 to 7 fill 93 to 97 % of the air time. `ladder` finds nothing faster
+  for them at margins of 10, 5 and 2 ms.
+- The steps between rungs measured 2.2 to 4 dB and follow from the SF grid.
+
+Options, for decision 10:
+
+1. **Rung 0 (Opus 64K at SF5).** For speech, 64 kbit/s is not audibly better
+   than 48, and rung 0 runs at Opus complexity 1 where rung 1 runs at 3.
+   Rung 0 fails 2.25 dB of SNR, about 3 dB of level, before rung 1.
+   Recommended for speech: ADR requests rung 1 at most, and rung 0 stays
+   available by pinning.
+2. **Opus 32K on rung 2.** It fits SF7 at 33 of 40 ms on air, 7 ms to spare
+   where the ladder asks for 10. It needs the gap measured in 9.4 item 1.
+   After 9.1 the gain is small. Not recommended unless the listening of 9.1
+   finds 24K fullband lacking.
+3. **Codec2 700C at SF12 / 500 kHz**, about 3 dB more range. The announce has
+   to reach as far as the slowest rung, so the rendezvous setting would move
+   there too and every announce would last 208 ms, not 104. A reading taken
+   at 500 kHz is also 3 dB higher than one at 1000 kHz for the same signal,
+   so the policy would have to convert. Not recommended now.
+
+### 9.6 Housekeeping
+
+- Sections 2, 4.1 (last column), 6, 7 (item 5) and 8 still describe the state
+  before phase 0. Bring them up to date or mark them as history.
+- The phase 2 guard trace is cited at `/tmp/adr-phase2-guard.VuPxOY/`, which
+  does not survive a reboot. Copy what is needed to `docs/`.
+- The SMBV pad value (20 or 30 dB) is unconfirmed. It affects the absolute
+  dBm figures only, not ADR, which works from the chip's SNR.
