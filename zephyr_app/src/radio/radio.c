@@ -346,7 +346,9 @@ void start_radio(void)
 		       CONFIG_APP_ADR_BENCH_TX_ROW >= 5, "Undefined ADR bench PA row");
 	if (!radio_bench_set_row(CONFIG_APP_ADR_BENCH_TX_ROW)) {
 		printf("ADR boot PA row %d failed\r\n", CONFIG_APP_ADR_BENCH_TX_ROW);
+		k_panic();
 	}
+	printf("ADR boot PA row %d\r\n", CONFIG_APP_ADR_BENCH_TX_ROW);
 #endif
 
 #ifdef MODEM_FSK

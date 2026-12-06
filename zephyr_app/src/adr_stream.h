@@ -8,6 +8,7 @@ bool adr_enabled(void);
 bool adr_idle(void);
 void adr_enable(bool enabled);
 void adr_select_rung(unsigned index);
+void adr_unpin_rung(void);
 void adr_service(bool ptt);
 void adr_encode_over(void);
 void adr_tx_done(void);

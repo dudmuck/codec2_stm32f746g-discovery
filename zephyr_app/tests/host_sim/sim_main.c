@@ -4,6 +4,7 @@
  *   flags: T = test mode (sequence-numbered frames), B = key with the PTT
  *          button instead of 't'/'r', D = node b doubles with node a
  */
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -58,6 +59,44 @@ static void at(double sec)
 	sim_sleep_until_us(t_ref + (uint64_t)(sec * 1e6));
 }
 
+static void adaptive_script(double duration)
+{
+	const char *count = getenv("SIM_ADR_TURNS");
+	unsigned turns = count ? strtoul(count, NULL, 10) : 8;
+	double start = 0.35;
+	double slot = duration + 1.3;
+
+	if (strchr(flags, 'E')) {
+		/* Two consecutive slow overs exercise a new announce while the
+		 * receiver is still waiting for the previous end packet. */
+		double quick_slot = duration + 0.68;
+
+		if (is_a) {
+			for (unsigned i = 0; i < 2; i++) {
+				at(start + i * quick_slot);
+				ptt(1);
+				at(start + i * quick_slot + duration);
+				ptt(0);
+			}
+		}
+		start += quick_slot + slot;
+	}
+	if (strchr(flags, 'C')) {
+		at(start);
+		ptt(1);
+		at(start + duration);
+		ptt(0);
+		start += slot;
+	}
+	for (unsigned i = is_a ? 0 : 1; i < turns; i += 2) {
+		at(start + i * slot);
+		ptt(1);
+		at(start + i * slot + duration);
+		ptt(0);
+	}
+	at(start + turns * slot + 1);
+}
+
 /* Node a talks, node b answers, node a talks again.  With flag D node b also
  * keys up for a second in the middle of a's first over. */
 static void *script(void *arg)
@@ -68,10 +107,13 @@ static void *script(void *arg)
 	(void)arg;
 	usleep(300000);
 	bool manual_adr = strchr(flags, 'A') != NULL;
-	app_post_cmd(manual_adr ? '3' : '0' + rate);
+	bool adaptive = strchr(flags, 'N') != NULL;
+	app_post_cmd(manual_adr || adaptive ? '3' : '0' + rate);
 	usleep(1500000);
-	if (manual_adr) {
+	if (manual_adr || adaptive) {
 		app_post_cmd('A');
+	}
+	if (manual_adr) {
 		app_post_cmd('0' + (is_a ? rate : (rate + 1) % 8));
 	}
 	bool measure = manual_adr && strchr(flags, 'M') != NULL;
@@ -94,6 +136,8 @@ static void *script(void *arg)
 		at(is_a ? 0.4 : 0.1);
 		app_post_cmd(is_a ? 'G' : 'M');
 		at(d);
+	} else if (adaptive) {
+		adaptive_script(d);
 	} else if (is_a) {
 		at(0.3); ptt(1);
 		at(0.3 + d); ptt(0);
@@ -111,7 +155,7 @@ static void *script(void *arg)
 		at(d + 1.8); ptt(1);
 		at(2 * d + 1.8); ptt(0);
 	}
-	if (!measure) {
+	if (!measure && !adaptive) {
 		at(3 * d + 6.0);
 	}
 	app_post_cmd('?');

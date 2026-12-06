@@ -73,7 +73,7 @@ static void print_help(void)
 	printf("  c/C: Opus complexity down/up\r\n");
 	printf("  K: thread stack usage\r\n");
 #ifdef CONFIG_APP_ADR
-	printf("  A: manual ADR on/off   0..7: TX rung in manual ADR\r\n");
+	printf("  A: ADR on/off   0..7: pin TX rung   U: adaptive TX\r\n");
 	printf("  In ADR: V packet trace, M measure RX, G packet burst, I measurement profile\r\n");
 	printf("  J: use repeating ABC... payload for capture and replay\r\n");
 	printf("  P: next bench PA row   p: restore row 0\r\n");
@@ -116,6 +116,9 @@ static void run_command(uint8_t c)
 			return;
 		}
 		switch (c) {
+		case 'U':
+			adr_unpin_rung();
+			return;
 		case 'M':
 			adr_toggle_measure_rx();
 			return;

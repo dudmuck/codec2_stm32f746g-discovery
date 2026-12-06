@@ -999,6 +999,60 @@ power into a low-loss cable. Rows 8 and 9 were about 3 dB apart on the board
 measured, so one station on each gives an asymmetric link of about one rung.
 *Exit:* the four points of section 1.
 
+**Phase 4 implementation and bench checks.** `A` enters adaptive ADR
+from fixed mode. Digits pin the transmitted rung. `U` returns to automatic
+selection. The receiver requests the fastest rung with 3 dB of margin
+against the over's minimum SNR. A faster request requires a complete
+over with data and zero lost packets. Loss above 3% or an announce with
+no following data before timeout requires a slower rung. A received
+request can select the next transmit rung for 30 s and must come from
+an over heard since the station last transmitted. Otherwise the next
+over starts on rung 7. Without a recent over to assess, that fallback
+over carries no request to the peer. The wire format stays as defined
+in section 4.3.
+
+With the 20 dB pad and both boards booting on PA row 8 at 917.6 MHz, the
+continuous sweep used 0–26 dB on the LDA and exchanged 56 numbered
+overs. All 1,376 transmitted frames were received. Both boards stepped
+from rung 0 through every rung to Codec2 1600 and returned through
+every rung to rung 0. The earlier sweep deliberately tested weaker
+levels too. At LDA 27 dB it received 31 of 31 frames A → B and 25 of
+32 B → A. At 28 dB the SNR gate passed zero of 31 A → B and 8 of 32
+B → A. The verified continuous range uses 20–46 dB nominal cabled
+loss. The weaker settings are available for fade tests.
+
+After an intentional fade at LDA 60 dB and after overlapping key-ups,
+the first isolated over in each direction on the restored link started
+at rung 7 and received every frame. The fallback transmitted no stale
+request. Later overs returned to rung 0. The simulation
+also passed strong, weak, asymmetric, ramp, 15 dB drop, missing
+announce, missing reply, lost end, early announce after a lost end,
+and collision cases. The separate policy tests cover pinning, request
+expiry, the margin, and the packet loss cutoff.
+
+For the live speech check, Board B played all 167, 250 and 167 decoded
+frames from three A → B clips, on Opus 64K, Codec2 1600, and Opus 64K,
+respectively. The listener reported intelligible speech with no clicks
+or gaps in all three. In future listening checks, collect the listener's
+report after each clip before moving to the next. The
+[bench CSV](docs/adr_phase4_bench.csv) records the individual overs.
+
+With ADR disabled, all nine rates passed the host fixed-rate matrix
+with `SIM_MATRIX_JOBS=2`, which avoids the host timing warnings seen
+when running all nine pairs at once.
+On the cabled boards, fixed 16K received all 31 A → B and 30 B → A
+frames. A direct test with FreeRTOS on Board B exchanged valid frames
+at all nine rates with zero reported drops, corrupt frames, or gaps.
+At 16K, 24K, 32K, and 48K the FreeRTOS transmission ended with three,
+two, one, and one repeated frames respectively. The same repeats were
+reproduced with the Phase 3 Zephyr image in the receiver. The on-air
+format and the legacy unkey behavior remain compatible with that
+baseline.
+
+Phase 4 is complete. The two boards are running the Phase 4 firmware
+and park in fixed 16K on boot PA row 8. The LDA was restored to 60 dB
+with the 20 dB pad in place.
+
 **Later, if wanted:** side detectors to drop the announce; a listen slot for
 changing rung inside an over; the 500 kHz Codec2 700C rung; nets.
 

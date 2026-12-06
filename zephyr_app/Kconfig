@@ -42,7 +42,7 @@ config APP_CODEC_LOOPBACK
 	default y
 
 config APP_ADR
-	bool "Enable manually selected ADR overs"
+	bool "Enable LoRa adaptive data rate"
 	depends on APP_MODEM_LORA
 	default y
 

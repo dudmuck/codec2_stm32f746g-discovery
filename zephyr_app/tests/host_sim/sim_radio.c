@@ -8,6 +8,7 @@
  */
 #include <errno.h>
 #include <fcntl.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -47,6 +48,11 @@ static uint8_t rx_snr_quarter_db;
 static int rx_receiving;
 static uint64_t rx_ready_at;
 static const char *adr_fault;
+static unsigned fault_over, over_number;
+static const char *snr_script;
+static bool model_loss;
+static int over_snr = 40;
+static uint32_t loss_seed = 1;
 static bool injected;
 static int level_irq;           /* SIM_LEVEL_IRQ=1: threshold flags are level, not edge */
 static const char *air_out_path, *air_in_path;
@@ -66,6 +72,11 @@ void sim_radio_setup(const char *out_path, const char *in_path)
 	air_in_path = in_path;
 	level_irq = getenv("SIM_LEVEL_IRQ") != NULL;
 	adr_fault = getenv("SIM_DROP_ADR");
+	const char *fault_at = getenv("SIM_DROP_ADR_OVER");
+
+	fault_over = fault_at ? strtoul(fault_at, NULL, 10) : 0;
+	snr_script = getenv("SIM_ADR_SNR");
+	model_loss = snr_script != NULL && *snr_script != '\0';
 }
 
 /* ---- IRQ line (chip mutex held) ---- */
@@ -170,32 +181,73 @@ static unsigned bw_hz(void)
 	}
 }
 
-/* Selected once from the bytes already queued at SetTx. Drop or corrupt one
- * packet of the named kind, without changing the transmitter's timeline. */
-static bool inject_adr_fault(unsigned len, int *corrupt_at, int *snr)
+static bool peek_adr_header(unsigned len, struct adr_header *header)
 {
 	uint8_t wire_header[ADR_HEADER_BYTES];
-	struct adr_header header;
 
-	if (adr_fault == NULL || injected || len < ADR_HEADER_BYTES || tx_level < ADR_HEADER_BYTES) {
+	if (len < ADR_HEADER_BYTES || tx_level < ADR_HEADER_BYTES) {
 		return false;
 	}
 	for (unsigned i = 0; i < ADR_HEADER_BYTES; i++) {
 		wire_header[i] = txf[(tx_head + i) % sizeof(txf)];
 	}
-	if (!adr_header_decode(&header, wire_header)) {
+	return adr_header_decode(header, wire_header);
+}
+
+static void sim_adr_begin_over(void)
+{
+	over_number++;
+	if (model_loss && *snr_script) {
+		char *end;
+		long value = strtol(snr_script, &end, 10);
+
+		if (end == snr_script || value < -128 || value > 127 || (*end && *end != ',')) {
+			fprintf(stderr, "SIM: invalid SNR script at %s\n", snr_script);
+			exit(2);
+		}
+		over_snr = value;
+		snr_script = *end == ',' ? end + 1 : end;
+	}
+}
+
+/* A repeatable packet loss curve referenced to the measured 1% thresholds.
+ * The SF12 threshold applies to the announce, regardless of its voice rung. */
+static bool sim_adr_drop(unsigned sf)
+{
+	static const unsigned loss_percent[] = { 1, 3, 10, 18, 30, 42, 55, 70, 85, 95, 100 };
+
+	if (sf < adr_ladder[0].sf || sf > ADR_RENDEZVOUS_SF) {
 		return false;
 	}
-	if (!header.announce && !header.end && strcmp(adr_fault, "header") == 0) {
+	/* The ladder covers one spreading factor per rung, with no gaps. */
+	int margin = over_snr - adr_required_snr(sf - adr_ladder[0].sf);
+
+	if (margin > 0) {
+		return false;
+	}
+	if ((unsigned)-margin >= sizeof(loss_percent) / sizeof(loss_percent[0])) {
+		return true;
+	}
+	loss_seed = loss_seed * 1664525u + 1013904223u;
+	return (loss_seed >> 16) % 100 < loss_percent[-margin];
+}
+
+/* Inject one named fault without changing the transmitter's timeline. */
+static bool inject_adr_fault(const struct adr_header *header, int *corrupt_at, int *snr)
+{
+	if (adr_fault == NULL || injected || (fault_over && fault_over != over_number)) {
+		return false;
+	}
+	if (!header->announce && !header->end && strcmp(adr_fault, "header") == 0) {
 		*corrupt_at = ADR_HEADER_BYTES - 1;
 		injected = true;
-	} else if (!header.announce && !header.end && strcmp(adr_fault, "fade") == 0) {
+	} else if (!header->announce && !header->end && strcmp(adr_fault, "fade") == 0) {
 		*corrupt_at = ADR_HEADER_BYTES + 2;
 		*snr = -120;
 		injected = true;
-	} else if ((header.announce && strcmp(adr_fault, "announce") == 0) ||
-		   (header.end && strcmp(adr_fault, "end") == 0) ||
-		   (!header.announce && !header.end && strcmp(adr_fault, "stream") == 0)) {
+	} else if ((header->announce && strcmp(adr_fault, "announce") == 0) ||
+		   (header->end && strcmp(adr_fault, "end") == 0) ||
+		   (!header->announce && !header->end && strcmp(adr_fault, "stream") == 0)) {
 		injected = true;
 		return true;
 	}
@@ -210,9 +262,10 @@ static void *chip_tx_thread(void *arg)
 	for (;;) {
 		unsigned gen, len;
 		uint64_t t0, toa_us, hdr_us;
-		bool aborted = false, drop;
+		bool aborted = false, drop = false;
 		int corrupt_at = -1, snr = 40;
 		uint8_t modulation;
+		struct adr_header header;
 
 		pthread_mutex_lock(&chip);
 		while (!tx_pending) {
@@ -222,7 +275,16 @@ static void *chip_tx_thread(void *arg)
 		gen = tx_gen;
 		len = pkt.pld_len_in_bytes;
 		modulation = (mod.sf << 4) | mod.bw;
-		drop = inject_adr_fault(len, &corrupt_at, &snr);
+		if ((model_loss || adr_fault) && peek_adr_header(len, &header)) {
+			if (header.announce && len == ADR_HEADER_BYTES) {
+				sim_adr_begin_over();
+			}
+			if (model_loss) {
+				snr = over_snr;
+				drop = sim_adr_drop(mod.sf);
+			}
+			drop |= inject_adr_fault(&header, &corrupt_at, &snr);
+		}
 		toa_us = (uint64_t)lr20xx_radio_lora_get_time_on_air_in_ms(&pkt, &mod) * 1000u;
 		/* preamble + sync (4.25 symbols) + header block (8 symbols) */
 		hdr_us = (uint64_t)((pkt.preamble_len_in_symb + 12.25) * (1u << mod.sf) * 1e6 / bw_hz());

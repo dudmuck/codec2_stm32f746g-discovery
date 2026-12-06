@@ -1,10 +1,25 @@
 #!/bin/sh
 # matrix.sh <secs> <flags> <tagprefix>: all 9 rates in parallel, then a summary table.
 # Each row: frames a put on air vs. what b counted, and the same for b -> a.
+# Set SIM_MATRIX_JOBS=1..9 to limit concurrent real-time simulators.
 HERE=$(cd "$(dirname "$0")" && pwd)
 B=${SIM_BUILD_DIR:-$HERE/build}
 secs=$1; flags=$2; pre=$3
-for r in 0 1 2 3 4 5 6 7 8; do $HERE/run.sh $r $secs "$flags" $pre$r & done; wait
+jobs=${SIM_MATRIX_JOBS:-9}
+case "$jobs" in
+  [1-9]) ;;
+  *) echo 'SIM_MATRIX_JOBS must be between 1 and 9' >&2; exit 2 ;;
+esac
+batch=0
+for r in 0 1 2 3 4 5 6 7 8; do
+  "$HERE/run.sh" "$r" "$secs" "$flags" "$pre$r" &
+  batch=$((batch + 1))
+  if [ "$batch" -eq "$jobs" ]; then
+    wait
+    batch=0
+  fi
+done
+wait
 get() { sed -n "s/.*$2=\([0-9]*\).*/\1/p" $1 | tail -1; }
 printf "%-4s | %-28s | %-28s | %s\n" rate "a->b sent/recv+drop dup cor" "b->a sent/recv+drop dup cor" "underfl aborts problems verdict"
 for r in 0 1 2 3 4 5 6 7 8; do

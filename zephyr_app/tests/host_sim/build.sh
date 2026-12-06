@@ -33,7 +33,7 @@ CF="-std=gnu11 -O1 -g -pthread -Wall -Wno-unused-function $SAN \
  -DCONFIG_APP_CODEC_STACK_SIZE=32768 -DCONFIG_MAIN_THREAD_PRIORITY=4"
 O=$B/obj_$OUT; mkdir -p "$O"
 # the application, unmodified
-for f in $A/adr_codec.c $A/adr_format.c $A/adr_stream.c $A/stream.c $A/console.c $A/sine_table.c $A/radio/radio.c $A/radio/radio_lr20xx.c $A/radio/lr20xx.c \
+for f in $A/adr_codec.c $A/adr_format.c $A/adr_policy.c $A/adr_stream.c $A/stream.c $A/console.c $A/sine_table.c $A/radio/radio.c $A/radio/radio_lr20xx.c $A/radio/lr20xx.c \
          $D/src/lr20xx_system.c $D/src/lr20xx_radio_common.c $D/src/lr20xx_radio_fifo.c \
          $D/src/lr20xx_workarounds.c $D/src/lr20xx_regmem.c $D/src/lr20xx_radio_lora.c \
          $HERE/sim_kernel.c $HERE/sim_radio.c $HERE/sim_audio.c $HERE/sim_main.c; do
@@ -42,4 +42,5 @@ done
 gcc $CF -Dmain=app_main -c "$A/main.c" -o "$O/main.o"
 gcc $CF -include stdio.h -c "$R/opus_wrapper/opus_wrapper.c" -o "$O/opus_wrapper.o"
 gcc $CF "$O"/*.o "$B/opus/libopus.a" "$B/codec2/src/libcodec2.a" -Wl,--gc-sections -lm -o "$B/$OUT"
+gcc $CF "$HERE/adr_policy_test.c" "$O/adr_policy.o" "$O/adr_format.o" -o "$B/adr_policy_test"
 echo "built $B/$OUT"

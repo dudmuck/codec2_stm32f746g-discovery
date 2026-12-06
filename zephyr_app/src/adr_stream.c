@@ -1,4 +1,4 @@
-/* Manual ADR overs. The main thread owns the receive and packet state; the
+/* ADR overs. The main thread owns the receive and packet state; the
  * encoder only adds complete frames. Shared radio and TX state use radio_lock. */
 #include <string.h>
 
@@ -10,6 +10,7 @@
 #endif
 
 #include "adr_codec.h"
+#include "adr_policy.h"
 #include "adr_stream.h"
 #include "app.h"
 #include "audio_pcm.h"
@@ -41,7 +42,10 @@ static bool tx_busy;
 static uint32_t tx_done_at;
 static enum adr_state state;
 static bool ptt_previous;
-static unsigned selected_rung = ADR_RUNG_COUNT - 1;
+static unsigned selected_rung = ADR_START_RUNG;
+static unsigned tx_pin = ADR_REQUEST_NONE;
+static bool heard_since_tx;
+static uint32_t request_at;
 static const struct adr_rung *tx_rung, *rx_rung;
 static struct adr_codec voice;
 static int saved_mode, saved_ms, saved_complexity;
@@ -64,8 +68,8 @@ static uint8_t rx_frame[OPUS_WRAPPER_MAX_FRAME_BYTES];
 static struct radio_rx_metrics rx_previous;
 static unsigned request_to_peer = ADR_REQUEST_NONE, request_from_peer = ADR_REQUEST_NONE;
 static unsigned tx_request;
-static int rx_min_snr;
-static unsigned rx_metric_count, rx_seen_packets, rx_lost_packets;
+static struct adr_over_quality rx_quality;
+static unsigned rx_frames_at_announce;
 static bool trace_packets;
 static bool measure_rx, measure_tx;
 static bool measure_stop, measure_replay;
@@ -107,9 +111,16 @@ static struct {
 	unsigned gated, wrong_played, good_concealed;
 } stats;
 
+static unsigned next_tx_rung(void)
+{
+	return adr_policy_tx_rung(tx_pin, request_from_peer, heard_since_tx, app_ticks() - request_at);
+}
+
 static void show_requests(void)
 {
-	ui_set_adr_requests(adr_enabled(), selected_rung, request_to_peer, request_from_peer);
+	unsigned tx = state >= ADR_TX_ANNOUNCE ? tx_rung->id : next_tx_rung();
+
+	ui_set_adr_requests(adr_enabled(), tx, request_to_peer, request_from_peer);
 }
 
 static bool deadline_passed(uint32_t deadline)
@@ -186,11 +197,13 @@ void adr_enable(bool on)
 		ptt_previous = false;
 		request_to_peer = ADR_REQUEST_NONE;
 		request_from_peer = ADR_REQUEST_NONE;
+		heard_since_tx = false;
+		tx_pin = ADR_REQUEST_NONE;
 		measure_rx = false;
 		measure_tx = false;
 		adr_reset_stats();
 		enter_listen();
-		printf("Manual ADR listening, TX rung %u\r\n", selected_rung);
+		printf("Adaptive ADR listening, starting TX rung %u\r\n", next_tx_rung());
 	} else {
 		adr_codec_close(&voice);
 		opus_wrapper_set_profile(ow, saved_mode, saved_ms);
@@ -211,7 +224,17 @@ void adr_select_rung(unsigned index)
 	}
 	if (index < ADR_RUNG_COUNT) {
 		selected_rung = index;
+		tx_pin = index;
 		printf("ADR TX rung %u (%s)\r\n", index, adr_ladder[index].name);
+		show_requests();
+	}
+}
+
+void adr_unpin_rung(void)
+{
+	if (adr_idle() && !measure_rx) {
+		tx_pin = ADR_REQUEST_NONE;
+		printf("ADR TX adaptive, next rung %u\r\n", next_tx_rung());
 		show_requests();
 	}
 }
@@ -323,9 +346,10 @@ void adr_print_stats(void)
 	printf("ADR stats: tx=%u rx=%u concealed=%u bad=%u headers=%u announce=%u end=%u timeout=%u overflow=%u mic_overruns=%u\r\n",
 	       tx_frames, stats.rx_frames, stats.concealed, stats.bad_frames, stats.bad_headers,
 	       stats.announces, stats.end_flags, stats.timeouts, tx_overflow, mic_overruns);
-	printf("ADR quality: tx_rung=%u request_to_peer=%u request_from_peer=%u gated=%u wrong_played=%u good_concealed=%u pa_row=%u (15=no request)\r\n",
-	       selected_rung, request_to_peer, request_from_peer, stats.gated,
-	       stats.wrong_played, stats.good_concealed, pa_row);
+	printf("ADR quality: tx_rung=%u request_to_peer=%u request_from_peer=%u gated=%u wrong_played=%u good_concealed=%u pa_row=%u pinned=%u (15=no request)\r\n",
+	       state >= ADR_TX_ANNOUNCE ? tx_rung->id : next_tx_rung(), request_to_peer,
+	       request_from_peer, stats.gated, stats.wrong_played, stats.good_concealed,
+	       pa_row, tx_pin != ADR_REQUEST_NONE);
 	if (measure_rx) {
 		const struct measure_samples *snr = &measurement.snr;
 		const struct measure_samples *signal = &measurement.signal;
@@ -469,8 +493,10 @@ void adr_tx_done(void)
 
 static void begin_tx(void)
 {
-	tx_rung = &adr_ladder[selected_rung];
-	tx_request = request_to_peer;
+	tx_rung = &adr_ladder[next_tx_rung()];
+	/* A fallback over must not tell the peer to speed up based on an
+	 * observation made before our previous transmission. */
+	tx_request = heard_since_tx ? request_to_peer : ADR_REQUEST_NONE;
 	if (!adr_codec_open(&voice, ow, tx_rung, true)) {
 		printf("ADR codec unavailable\r\n");
 		enter_listen();
@@ -491,8 +517,13 @@ static void begin_tx(void)
 	encoder_running = true;
 	atomic_set(&capturing, 1);
 	state = ADR_TX_ANNOUNCE;
-	send_packet(true, false, 0);
+	if (send_packet(true, false, 0)) {
+		heard_since_tx = false;
+	}
 	radio_unlock();
+	show_requests();
+	printf("ADR TX start rung=%u request=%u pinned=%u\r\n", tx_rung->id, tx_request,
+	       tx_pin != ADR_REQUEST_NONE);
 	stream_wake_encoder();
 }
 
@@ -535,6 +566,7 @@ static void service_tx(void)
 		if (!encoder_running) {
 			enter_listen();
 			radio_unlock();
+			show_requests();
 			printf("ADR TX end rung=%u frames=%u\r\n", tx_rung->id, tx_over_frames);
 			return;
 		}
@@ -612,7 +644,7 @@ static void service_playback(void)
 
 static void note_missing(unsigned packets)
 {
-	rx_lost_packets += packets;
+	rx_quality.lost += packets;
 	while (packets-- != 0) {
 		if (rx_rung->frames_per_packet) {
 			rx_conceal += rx_rung->frames_per_packet;
@@ -640,14 +672,14 @@ static void trace_packet(int rung, int seq, struct radio_rx_metrics metrics)
 	}
 }
 
-static void record_packet(struct radio_rx_metrics metrics, int seq)
+static void record_packet(struct radio_rx_metrics metrics, int seq, bool payload)
 {
-	rx_seen_packets += seq != -2;
+	rx_quality.packets += payload;
 	if (metrics.valid) {
-		if (rx_metric_count == 0 || metrics.snr_quarter_db < rx_min_snr) {
-			rx_min_snr = metrics.snr_quarter_db;
+		if (!rx_quality.have_snr || metrics.snr_quarter_db < rx_quality.min_snr) {
+			rx_quality.min_snr = metrics.snr_quarter_db;
 		}
-		rx_metric_count++;
+		rx_quality.have_snr = true;
 		rx_previous = metrics;
 	}
 	trace_packet(rx_rung->id, seq, metrics);
@@ -656,6 +688,8 @@ static void record_packet(struct radio_rx_metrics metrics, int seq)
 static void read_peer_request(const struct adr_header *header)
 {
 	request_from_peer = adr_rung_from_id(header->request) ? header->request : ADR_REQUEST_NONE;
+	heard_since_tx = true;
+	request_at = app_ticks();
 	show_requests();
 }
 
@@ -786,6 +820,23 @@ static void service_measure_tx(void)
 	radio_unlock();
 }
 
+static void finish_receive(bool flag)
+{
+	rx_quality.ended = flag;
+	request_to_peer = adr_policy_request(rx_rung->id, &rx_quality);
+	if (flag) {
+		stats.end_flags++;
+	} else {
+		stats.timeouts++;
+	}
+}
+
+static void report_receive_end(bool flag, unsigned rung, unsigned frames)
+{
+	printf("ADR RX end %s rung=%u frames=%u request=%u\r\n", flag ? "flag" : "timeout",
+	       rung, frames, request_to_peer);
+}
+
 static void receive_announce(void)
 {
 	struct adr_header header;
@@ -811,19 +862,29 @@ static void receive_announce(void)
 	}
 	unsigned threshold = ADR_HEADER_BYTES +
 		(rung->frames_per_packet ? rung->frame_bytes : rung->frame_bytes / 2);
+	bool interrupted = state == ADR_RECEIVE;
+	unsigned old_rung = 0, old_frames = 0;
 
+	if (interrupted) {
+		old_rung = rx_rung->id;
+		old_frames = stats.rx_frames - rx_frames_at_announce;
+		finish_receive(false);
+		adr_codec_close(&voice);
+	}
 	/* Re-arm before allocating the receive codec or printing to the console. */
 	configure_radio(rung->sf, threshold, true);
+	if (interrupted) {
+		report_receive_end(false, old_rung, old_frames);
+	}
 	if (!adr_codec_open(&voice, ow, rung, true)) {
 		enter_listen();
 		return;
 	}
 	rx_rung = rung;
-	rx_metric_count = 0;
-	rx_seen_packets = 0;
-	rx_lost_packets = 0;
+	rx_quality = (struct adr_over_quality){0};
+	rx_frames_at_announce = stats.rx_frames;
 	rx_previous = (struct radio_rx_metrics){0};
-	record_packet(metrics, -1);
+	record_packet(metrics, -1, false);
 	read_peer_request(&header);
 	rx_test_seq = 0;
 	rx_expected = 0;
@@ -848,33 +909,10 @@ static void arm_receive_timeout(void)
 
 static void end_receive(bool flag)
 {
-	if (rx_metric_count != 0) {
-		unsigned candidate = ADR_RUNG_COUNT - 1;
-
-		for (unsigned i = 0; i < ADR_RUNG_COUNT; i++) {
-			if (rx_min_snr >= adr_required_snr(i) + 12) {
-				candidate = i;
-				break;
-			}
-		}
-		if (rx_lost_packets * 100 > (rx_seen_packets + rx_lost_packets) * 3 ||
-		    rx_seen_packets == 1) {
-			unsigned slower = MIN(rx_rung->id + 1U, ADR_RUNG_COUNT - 1U);
-
-			candidate = MAX(candidate, slower);
-		}
-		request_to_peer = candidate;
-	} else {
-		request_to_peer = ADR_REQUEST_NONE;
-	}
-	show_requests();
-	if (flag) {
-		stats.end_flags++;
-	} else {
-		stats.timeouts++;
-	}
+	finish_receive(flag);
 	enter_listen();
-	printf("ADR RX end %s rung=%u\r\n", flag ? "flag" : "timeout", rx_rung->id);
+	show_requests();
+	report_receive_end(flag, rx_rung->id, stats.rx_frames - rx_frames_at_announce);
 }
 
 static bool accept_header(void)
@@ -935,6 +973,17 @@ static bool service_packet(void)
 		rx_last_available = available;
 		arm_receive_timeout();
 	}
+	if (rx_header_seen && rx_header_valid && rx_header.announce) {
+		if (length < 0) {
+			return false;
+		}
+		if (length == ADR_HEADER_BYTES && adr_rung_from_id(rx_header.rung_id) != NULL) {
+			receive_announce();
+			return state == ADR_RECEIVE;
+		}
+		end_receive(false);
+		return false;
+	}
 	if (newly_seen && rx_header_valid) {
 		if (!accept_header()) {
 			return false;
@@ -952,7 +1001,7 @@ static bool service_packet(void)
 		}
 		stats.bad_headers++;
 		note_missing(1);
-		record_packet(metrics, -2);
+		record_packet(metrics, -2, false);
 		remove_packet(length);
 		return true;
 	}
@@ -1000,7 +1049,18 @@ static bool service_packet(void)
 		rx_conceal += (payload_limit - rx_frame_offset) / rx_rung->frame_bytes;
 	}
 
-	record_packet(metrics, rx_header.seq);
+	bool complete_packet = length >= ADR_HEADER_BYTES && (unsigned)length <= payload_limit;
+
+	if (!rx_header.end) {
+		complete_packet = (unsigned)length == payload_limit;
+	} else if (rx_rung->frames_per_packet) {
+		complete_packet = complete_packet &&
+			(length - ADR_HEADER_BYTES) % rx_rung->frame_bytes == 0;
+	} else {
+		complete_packet = length == ADR_HEADER_BYTES;
+	}
+	rx_quality.lost += !complete_packet;
+	record_packet(metrics, rx_header.seq, complete_packet && length > ADR_HEADER_BYTES);
 	remove_packet(length);
 	if (rx_header.end) {
 		end_receive(true);
@@ -1011,6 +1071,10 @@ static bool service_packet(void)
 
 void adr_service(bool ptt)
 {
+	if (heard_since_tx && app_ticks() - request_at > ADR_REQUEST_MAX_AGE_MS) {
+		heard_since_tx = false;
+		show_requests();
+	}
 	if (measure_rx || measure_tx) {
 		ptt_previous = ptt;
 		if (measure_rx) {
@@ -1021,6 +1085,9 @@ void adr_service(bool ptt)
 		return;
 	}
 	if (ptt && !ptt_previous && (state == ADR_LISTEN || state == ADR_RECEIVE)) {
+		if (state == ADR_RECEIVE) {
+			end_receive(false);
+		}
 		begin_tx();
 	} else if (!ptt && ptt_previous) {
 		atomic_set(&capturing, 0);
@@ -1035,7 +1102,11 @@ void adr_service(bool ptt)
 	service_playback();
 	if (fifo_rx_overflow) {
 		fifo_rx_overflow = 0;
-		enter_listen();
+		if (state == ADR_RECEIVE) {
+			end_receive(false);
+		} else {
+			enter_listen();
+		}
 	}
 	if (state == ADR_LISTEN) {
 		receive_announce();
