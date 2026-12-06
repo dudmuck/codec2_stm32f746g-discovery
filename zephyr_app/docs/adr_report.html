@@ -176,7 +176,7 @@ footer a,section a{color:var(--blue)}
 <div class="pk"><b>Stream</b>packets on the rung, with a header and a payload CRC-8</div>
 <div class="en"><b>End packet</b>end flag, own packet</div>
 </div>
-<p class="meta">On rungs 0 to 3 the announce and guard add about 50 to 70 ms of delay. On rungs 4 to 7 they fit inside the wait to fill the first packet. A header-only end packet is 104 ms on air at rung 7, 52 ms at rung 6 and 26 ms at rung 5.</p>
+<p class="meta">On rungs 0 to 3 the announce and guard add about 50 to 70 ms of delay. On rungs 4 to 7 they fit inside the wait to fill the first packet. A header-only end packet is 104 ms on air at rung 7, 52 ms at rung 6 and 26 ms at rung 5. <a href="adr_phase2_guard.txt">Decoded Phase 2 guard trace</a>.</p>
 </div>
 <div>
 <h3 style="margin-top:0">Header, 3 bytes, on every packet</h3>
@@ -260,18 +260,18 @@ footer a,section a{color:var(--blue)}
 <section class="band" id="calibration">
 <div class="wrap two">
 <div>
-<h2>Calibration: SNR is the working scale, dBm is within about 1 dB</h2>
+<h2>ADR calibration and bench reference levels</h2>
 <ul class="rules">
 <li><b>Bench.</b> 20 dB fixed pad plus a Vaunix LDA-802EH calibrated at 917.6 MHz, 0.1 dB steps. Both boards boot on PA row 8 (−9 dBm power field, low-power PA).</li>
 <li><b>Receiver calibration.</b> Section 9.4 tested Board A on every rung. The active thresholds use the more cautious result from the two receivers. <a href="adr_board_a_per.csv">Calibration results</a>.</li>
 <li><b>Antenna path changes.</b> After the pad and move, ADR settled at rung 0 A → B and rung 1 B → A. In the confirmed 60 s B → A antenna shielding and clearing test, all 1,500 frames played on rung 7. The next B → A overs used rungs 1 and 0. <a href="adr_antenna_fade.csv">Antenna results</a>.</li>
 <li><b>Reference.</b> Row 8 at 0 dB reads −101 dBm signal RSSI in both directions. The chip's own medians at the 1 % cells agree with −101 dBm minus the setting to within 1 dB.</li>
-<li><b>Signal generator tie points</b>, 16-byte packets, 1 % PER: SF8 / 1000 kHz at −119.63 dBm on Board B and −119.17 on Board A; SF7 / 500 kHz at −119.75 and −119.33. Board A is 0.4 to 0.5 dB less sensitive.</li>
+<li><b>Signal generator tie points.</b> With 16-byte packets and a 20 dB pad correction, SF8 / 1000 kHz reached 1% PER at an estimated −119.63 dBm on Board B and −119.17 dBm on Board A. SF7 / 500 kHz reached 1% at −119.75 and −119.33 dBm, respectively. The 0.4 to 0.5 dB difference assumes the same pad value in both sweeps.</li>
 </ul>
 </div>
 <div>
 <ul class="rules" style="margin-top:6px">
-<li><b>Pad caveat.</b> The generator's pad markings could not be confirmed, so its absolute estimates assume 20 dB; a 30 dB pad would move them 10 dB lower. The rung thresholds use the chip's SNR and do not depend on this.</li>
+<li><b>Pad caveat.</b> The pad value for either generator sweep remains unconfirmed. For a sweep with a 30 dB pad, subtract 10 dB from its published input estimates. ADR thresholds use the radio’s SNR readings from separate two-board sweeps.</li>
 <li><b>Announce reading.</b> Near the SF5 cliff, SF12 reads 0.75 to 1 dB lower SNR than SF5. The announce supplies a reading if stream data is lost and remains part of the over’s SNR sample.</li>
 <li><b>Isolation.</b> Estimated radiated loss between the boards is 118 dB. With both shields terminated, 200 rung 7 packets each way produced no completed packet, leaving 66 dB of separation at full attenuation.</li>
 </ul>
@@ -286,7 +286,6 @@ footer a,section a{color:var(--blue)}
 <li><b>Rung 0 end flag.</b> Some short overs at 3–4 dB LDA ended by timeout with every audio frame played.</li>
 <li><b>Memory.</b> Stack and heap high-water marks in ADR mode have not been read since Phase 1.</li>
 <li><b>Boot mode.</b> The firmware boots in fixed mode; a build option to boot into ADR is the owner's call.</li>
-<li><b>Plan text.</b> Sections 2, 4.5, 6, 7 (decision 5) and 8 of <code>ADR_PLAN.md</code> describe the starting state, and one trace is cited from a <code>/tmp</code> path.</li>
 <li><b>Later, if wanted.</b> Side detectors in place of the announce, changing rung inside an over, a 500 kHz Codec2 700C rung about 3 to 5 dB further, nets of more than two stations.</li>
 </ul>
 </div>

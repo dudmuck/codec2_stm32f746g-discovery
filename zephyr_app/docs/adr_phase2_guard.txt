@@ -1,0 +1,231 @@
+Phase 2 ADR announce guard, 2026-12-05
+
+DreamSourceLab DSLogic U3Pro16, 125 MS/s, 1.6 V threshold, 3-second stream.
+The timing uses the 125 MS/s capture metadata. The decoder default shown
+in the original decode log was 25 MS/s.
+Board A SPI channels: CLK 0, MISO 1, MOSI 2, CS 3, BUSY 4, DIO8 IRQ 5.
+Board B SPI channels: CLK 8, MISO 9, MOSI 10, CS 11, BUSY 12, DIO8 IRQ 13.
+The consoles recorded A transmitting 16 frames on rung 0 and B receiving
+the rung 0 announce and end flag. The capture predates the payload CRC-8.
+
+SetRx completes at B's BUSY falling edge. The timestamps below give these
+intervals in milliseconds.
+
+B announce RX_DONE to B SetRx complete     1.060752
+A announce TX_DONE to first data SetTx    22.319672
+B SetRx complete to first data SetTx      19.216960
+
+Decoded trace excerpts. Original timestamps are in seconds from capture start.
+
+Announce transmit and completion (original decoded.txt lines 96–117)
+0.055343376: [SPI] WriteRadioTxFifo 3 bytes (mode=STBY_RC, reset=extPin, CMD_OK)
+0.055343464: [A_BUSY] rising
+  [SPI] MOSI: 00 02 0f 80 47
+  [SPI] MISO: 04 21 00 00 00
+0.055355072: [A_BUSY] falling
+0.055357184: [SPI] SetTx timeout-disabled (mode=STBY_RC, reset=extPin, CMD_OK)
+0.055357280: [A_BUSY] rising
+  [SPI] MOSI: 02 0d 00 00 00
+  [SPI] MISO: 04 21 00 00 00
+0.055502952: [A_BUSY] falling
+0.159063832: [A_IRQ] rising
+0.159083544: [SPI] GetAndClearIrqStatus (request) (intActive mode=STBY_RC, reset=extPin, CMD_OK)
+0.159083640: [A_BUSY] rising
+  [SPI] MOSI: 01 17
+  [SPI] MISO: 05 21
+0.159096424: [A_IRQ] falling
+0.159102912: [A_BUSY] falling
+0.159106616: [SPI] GetAndClearIrqStatus (response) (TX_TIMESTAMP | TX_DONE  mode=STBY_RC, reset=extPin, CMD_DAT)
+0.159106712: [A_BUSY] rising
+  [SPI] MOSI: 00 00 00 00 00 00
+  [SPI] MISO: 06 21 00 08 00 08
+0.159127656: [A_BUSY] falling
+
+Announce receive, receiver reconfiguration and first data transmit (lines 203–389)
+0.161105792: [B_IRQ] rising
+0.161125536: [SPI_B] GetAndClearIrqStatus (request) (intActive mode=RX, reset=extPin, CMD_OK)
+0.161125632: [B_BUSY] rising
+  [SPI_B] MOSI: 01 17
+  [SPI_B] MISO: 05 24
+0.161138704: [B_IRQ] falling
+0.161145200: [B_BUSY] falling
+0.161148488: [SPI_B] GetAndClearIrqStatus (response) (FIFO_RX | RX_TIMESTAMP | PREAMBLE_DETECTED | SYNC_WORD_HEADER_VALID | LORA_RX_HEADER_TIMESTAMP | RX_DONE  mode=RX, reset=extPin, CMD_DAT)
+0.161148600: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00 00 00
+  [SPI_B] MISO: 06 24 00 04 01 71
+0.161169544: [B_BUSY] falling
+0.161172544: [SPI_B] GetRxPktLength (request) (mode=RX, reset=extPin, CMD_OK)
+0.161172664: [B_BUSY] rising
+  [SPI_B] MOSI: 02 12
+  [SPI_B] MISO: 04 24
+0.161192352: [B_BUSY] falling
+0.161194464: [SPI_B] GetRxPktLength (response) 3 bytes last packet (mode=RX, reset=extPin, CMD_DAT)
+0.161194568: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00
+  [SPI_B] MISO: 06 24 00 03
+0.161212416: [B_BUSY] falling
+0.161215984: [SPI_B] GetRxFifoLevel (request) (mode=RX, reset=extPin, CMD_OK)
+0.161216104: [B_BUSY] rising
+  [SPI_B] MOSI: 01 1c
+  [SPI_B] MISO: 04 24
+0.161234912: [B_BUSY] falling
+0.161238400: [SPI_B] GetRxFifoLevel 3 (mode=RX, reset=extPin, CMD_DAT)
+0.161238512: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00
+  [SPI_B] MISO: 06 24 00 03
+0.161256192: [B_BUSY] falling
+0.161258816: [SPI_B] ReadRadioRxFifo 3 bytes (mode=RX, reset=extPin, CMD_OK)
+0.161258912: [B_BUSY] rising
+  [SPI_B] MOSI: 00 01 00 00 00
+  [SPI_B] MISO: 04 24 0f 80 47
+0.161270288: [B_BUSY] falling
+0.161276008: [SPI_B] GetLoraPacketStatus (request) (mode=RX, reset=extPin, CMD_OK)
+0.161276104: [B_BUSY] rising
+  [SPI_B] MOSI: 02 2a
+  [SPI_B] MISO: 04 24
+0.161299288: [B_BUSY] falling
+0.161301720: [SPI_B] GetLoraPacketStatus (response) 3 bytes, noCrc, CR_4_5, snr 9.5dB, pktRssi -36.0dBm, sigRssi -34.0dBm, det 0x1 (mode=RX, reset=extPin, CMD_DAT)
+0.161301824: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00 00 00 00 00
+  [SPI_B] MISO: 06 24 01 03 26 24 22 04
+0.161325728: [B_BUSY] falling
+0.161328864: [SPI_B] GetAndClearFifoIrqFlags (request) (mode=RX, reset=extPin, CMD_OK)
+0.161328976: [B_BUSY] rising
+  [SPI_B] MOSI: 01 2e
+  [SPI_B] MISO: 04 24
+0.161352944: [B_BUSY] falling
+0.161355048: [SPI_B] GetAndClearFifoIrqFlags RX flags Empty Low High , TX flags  (mode=RX, reset=extPin, CMD_DAT)
+0.161355160: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00
+  [SPI_B] MISO: 06 24 07 00
+0.161372664: [B_BUSY] falling
+0.161376208: [SPI_B] GetRxFifoLevel (request) (mode=RX, reset=extPin, CMD_OK)
+0.161376320: [B_BUSY] rising
+  [SPI_B] MOSI: 01 1c
+  [SPI_B] MISO: 04 24
+0.161395448: [B_BUSY] falling
+0.161398320: [SPI_B] GetRxFifoLevel 0 (mode=RX, reset=extPin, CMD_DAT)
+0.161398416: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00
+  [SPI_B] MISO: 06 24 00 00
+0.161416192: [B_BUSY] falling
+0.161431920: [SPI_B] SetStandby RC (mode=RX, reset=extPin, CMD_OK)
+0.161432032: [B_BUSY] rising
+  [SPI_B] MOSI: 01 28 00
+  [SPI_B] MISO: 04 24 00
+0.161542328: [B_BUSY] falling
+0.161545496: [SPI_B] ClearRxFifo (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161545608: [B_BUSY] rising
+  [SPI_B] MOSI: 01 1e
+  [SPI_B] MISO: 04 21
+0.161563272: [B_BUSY] falling
+0.161565840: [SPI_B] GetAndClearFifoIrqFlags (request) (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161565952: [B_BUSY] rising
+  [SPI_B] MOSI: 01 2e
+  [SPI_B] MISO: 04 21
+0.161589832: [B_BUSY] falling
+0.161592360: [SPI_B] GetAndClearFifoIrqFlags RX flags , TX flags  (mode=STBY_RC, reset=extPin, CMD_DAT)
+0.161592448: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00
+  [SPI_B] MISO: 06 21 00 00
+0.161610264: [B_BUSY] falling
+0.161613248: [SPI_B] ClearIrq FIFO_RX | FIFO_TX | RTTOF_RESPONDER_REQUEST_VALID | TX_TIMESTAMP | RX_TIMESTAMP | PREAMBLE_DETECTED | SYNC_WORD_HEADER_VALID | CAD_DETECTED LORA_RX_HEADER_TIMESTAMP | LORA_HEADER_ERROR | POWER_SUPPLY_LOW | ERROR | CMD_ERROR | RX_DONE | TX_DONE | CAD_DONE | TIMEOUT | CRC_ERROR | LEN_ERROR | ADDR_ERROR | LR_FHSS_INTRA_PKT_HOP | LR_FHSS_RDY_FOR_NEW_FREQ_TABLE | LR_FHSS_RDY_FOR_NEW_PAYLOAD | RTTOF_RESPONDER_RESPONSE_DONE | RTTOF_RESPONDER_REQUEST_DISCARDED | RTTOF_INITIATOR_EXCHANGE_VALID | RTTOF_INITIATOR_TIMEOUT | TODO_0x200  (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161613352: [B_BUSY] rising
+  [SPI_B] MOSI: 01 16 ff ff 07 ff
+  [SPI_B] MISO: 04 21 00 00 00 00
+0.161635232: [B_BUSY] falling
+0.161639136: [SPI_B] SetLoraModulationParams sf5 1000KHz CR_4_5, NO_PPM (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161639224: [B_BUSY] rising
+  [SPI_B] MOSI: 02 20 57 10
+  [SPI_B] MISO: 04 21 00 00
+0.161682720: [B_BUSY] falling
+0.161685744: [SPI_B] ReadRegMem32 read 1 words from 0xf40200(DcDcADCCtrl) (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161685840: [B_BUSY] rising
+  [SPI_B] MOSI: 01 06 f4 02 00 01
+  [SPI_B] MISO: 04 21 00 00 00 00
+0.161713456: [B_BUSY] falling
+0.161716096: [SPI_B] ReadRegMem32 5 bytes (mode=STBY_RC, reset=extPin, CMD_DAT)
+0.161716200: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00 00 00
+  [SPI_B] MISO: 06 21 00 00 22 82
+0.161737104: [B_BUSY] falling
+0.161739960: [SPI_B] ReadRegMem32 read 1 words from 0xf40430(DcDcRxPath) (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161740072: [B_BUSY] rising
+  [SPI_B] MOSI: 01 06 f4 04 30 01
+  [SPI_B] MISO: 04 21 00 00 00 00
+0.161767776: [B_BUSY] falling
+0.161770392: [SPI_B] ReadRegMem32 5 bytes (mode=STBY_RC, reset=extPin, CMD_DAT)
+0.161770496: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00 00 00
+  [SPI_B] MISO: 06 21 2d ff ff eb
+0.161791216: [B_BUSY] falling
+0.161793840: [SPI_B] WriteRegMemMask32 addr 0xf20024(DcDcSwitcher), mask 0xf00000, data 0xb00000 (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161793928: [B_BUSY] rising
+  [SPI_B] MOSI: 01 05 f2 00 24 00 f0 00 00 00 b0 00 00
+  [SPI_B] MISO: 04 21 00 00 00 00 22 22 22 22 22 22 22
+0.161830160: [B_BUSY] falling
+0.161833136: [SPI_B] WriteRegMemMask32 addr 0xf20024(DcDcSwitcher), mask 0xf0000, data 0xd0000 (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161833224: [B_BUSY] rising
+  [SPI_B] MOSI: 01 05 f2 00 24 00 0f 00 00 00 0d 00 00
+  [SPI_B] MISO: 04 21 00 00 00 00 22 22 22 22 22 22 22
+0.161869168: [B_BUSY] falling
+0.161873168: [SPI_B] WriteRegMem32 to 0x80004c(DcDcFreqLF)  (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161873280: [B_BUSY] rising
+  [SPI_B] MOSI: 01 04 80 00 4c 00 2c cc cc
+  [SPI_B] MISO: 04 21 00 00 00 00 22 22 22
+0.161902024: [B_BUSY] falling
+0.161905328: [SPI_B] ReadRegMem32 read 1 words from 0xf40144(RttofRFfreq) (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161905424: [B_BUSY] rising
+  [SPI_B] MOSI: 01 06 f4 01 44 01
+  [SPI_B] MISO: 04 21 00 00 00 00
+0.161933344: [B_BUSY] falling
+0.161935984: [SPI_B] ReadRegMem32 5 bytes (mode=STBY_RC, reset=extPin, CMD_DAT)
+0.161936088: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00 00 00
+  [SPI_B] MISO: 06 21 39 59 99 99
+0.161956864: [B_BUSY] falling
+0.161959656: [SPI_B] SetRfFrequency 917.600MHz (mode=STBY_RC, reset=extPin, CMD_OK)
+0.161959768: [B_BUSY] rising
+  [SPI_B] MOSI: 02 00 36 b1 77 00
+  [SPI_B] MISO: 04 21 00 00 00 00
+0.162012848: [B_BUSY] falling
+0.162015680: [SPI_B] ConfigFifoIrq rxFifoIrqs High Overflow , txFifoIrqs Underflow , rxHigh 243, txLow 0, rxLow 0, txHigh 0 (mode=STBY_RC, reset=extPin, CMD_OK)
+0.162015784: [B_BUSY] rising
+  [SPI_B] MOSI: 01 1a 14 20 00 f3 00 00 00 00 00 00
+  [SPI_B] MISO: 04 21 00 00 00 00 22 22 22 22 22 22
+0.162052848: [B_BUSY] falling
+0.162056552: [SPI_B] SetRx continuous (mode=STBY_RC, reset=extPin, CMD_OK)
+0.162056648: [B_BUSY] rising
+  [SPI_B] MOSI: 02 0c ff ff ff
+  [SPI_B] MISO: 04 21 00 00 00
+0.162166544: [B_BUSY] falling
+0.180972600: [SPI] SetLoraPacketParam preamble_symbols=8, payload size=243bytes, IQ_standard, crcOff, var-length (mode=STBY_RC, reset=extPin, CMD_OK)
+0.180972696: [A_BUSY] rising
+  [SPI] MOSI: 02 21 00 08 f3 00
+  [SPI] MISO: 04 21 00 00 00 00
+0.180999064: [A_BUSY] falling
+0.181003360: [SPI] ClearTxFifo  (mode=STBY_RC, reset=extPin, CMD_OK)
+0.181003464: [A_BUSY] rising
+  [SPI] MOSI: 01 1f
+  [SPI] MISO: 04 21
+0.181020376: [A_BUSY] falling
+0.181024224: [SPI] WriteRadioTxFifo 243 bytes (mode=STBY_RC, reset=extPin, CMD_OK)
+0.181024304: [A_BUSY] rising
+  [SPI] MOSI: 00 02 0f 00 ce 00 00 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f 20 21 22 23 24 25 26 27 28 29 2a 2b 2c 2d 2e 2f 30 31 32 33 34 35 36 37 38 39 3a 3b 3c 3d 3e 3f 40 41 42 43 44 45 46 47 48 49 4a 4b 4c 4d 4e 4f 50 51 52 53 54 55 56 57 58 59 5a 5b 5c 5d 5e 5f 60 61 62 63 64 65 66 67 68 69 6a 6b 6c 6d 6e 6f 70 71 72 73 74 75 76 77 78 79 7a 7b 7c 7d 7e 7f 80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f 90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 aa ab ac ad ae af b0 b1 b2 b3 b4 b5 b6 b7 b8 b9 ba bb bc bd be bf c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 ca cb cc cd ce cf d0 d1 d2 d3 d4 d5 d6 d7 d8 d9 da db dc dd de df e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 ea eb ec ed ee ef
+  [SPI] MISO: 04 21 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0.181380944: [A_BUSY] falling
+0.181383504: [SPI] SetTx timeout-disabled (mode=STBY_RC, reset=extPin, CMD_OK)
+0.181383592: [A_BUSY] rising
+  [SPI] MOSI: 02 0d 00 00 00
+  [SPI] MISO: 04 21 00 00 00
+0.181558792: [A_BUSY] falling
+0.197964512: [B_IRQ] rising
+0.197984496: [SPI_B] GetAndClearIrqStatus (request) (intActive mode=RX, reset=extPin, CMD_OK)
+0.197984600: [B_BUSY] rising
+  [SPI_B] MOSI: 01 17
+  [SPI_B] MISO: 05 24
+0.197997704: [B_IRQ] falling
+0.198004192: [B_BUSY] falling
+0.198007448: [SPI_B] GetAndClearIrqStatus (response) (FIFO_RX | RX_TIMESTAMP | PREAMBLE_DETECTED | SYNC_WORD_HEADER_VALID | LORA_RX_HEADER_TIMESTAMP | RX_DONE  mode=RX, reset=extPin, CMD_DAT)
+0.198007536: [B_BUSY] rising
+  [SPI_B] MOSI: 00 00 00 00 00 00

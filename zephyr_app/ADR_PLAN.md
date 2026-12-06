@@ -5,8 +5,8 @@ produced it. Read sections 1 to 4 before touching code; sections 5 to 8 are the
 work.
 
 State on 2026-12-06: phases 0 to 4 are complete and their results are recorded
-in section 5. Sections 9.1 to 9.4 have their results recorded too. What
-remains is 9.5, which the owner decided on 2026-12-06, and 9.6.
+in section 5. Sections 9.1 to 9.6 record the follow-up work, including
+Decision 10 and its bench verification.
 
 Terms used throughout:
 
@@ -41,7 +41,11 @@ Done, for the first version, means:
 Out of scope for the first version: changing rung in the middle of an over,
 nets of more than two stations, FSK.
 
-## 2. Starting state
+## 2. Starting state (historical)
+
+This section records the pre-Phase-0 setup and build notes from 2026-12-04.
+See section 5 for the hardware results, section 7 item 5 for the cabled
+bench, and [the README](README.md) for current firmware operation.
 
 Repository `~/src/codec2_stm32f746g-discovery`, branch `zephyr-adr`, started
 from `origin/freertos-opus` (cc1e239). Its first commit holds the Zephyr port
@@ -299,22 +303,25 @@ the owner's to confirm; the code should keep them easy to change.
 
 1000 kHz, CR 4/5, 8-symbol preamble, explicit header, and no LoRa CRC.
 Full stream packets have a three-byte application header and a one-byte
-payload check (4.3). From `tests/adr/build/ladder` built with `-DHDR=4`:
+payload check (4.3). Packet timing comes from `tests/adr/build/ladder`
+built with `-DHDR=4`. The level column gives the historical Phase 3
+Board B estimates from the full-length v1 cabled PER sweep in section 5.
+The active ADR thresholds are in section 9.4.
 
-| rung | SF | codec | codec frame | frames per packet | payload | time on air / audio carried | level for 1 % error (3.3, 16 B) |
+| rung | SF | codec | codec frame | frames per packet | payload | time on air / audio carried | Board B level at 1% PER (dBm) |
 |---|---|---|---|---|---|---|---|
-| 0 | 5 | Opus 64 kbit/s fullband | 60 ms, 480 B | half a frame (2 packets per frame) | 244 B | 34 / 60 ms | −110.3 measured |
-| 1 | 6 | Opus 48 kbit/s fullband | 40 ms, 240 B | 1 | 244 B | 28 / 40 ms | −113.2 measured |
-| 2 | 7 | Opus 24 kbit/s wideband | 40 ms, 120 B | 1 | 124 B | 26 / 40 ms | −115.7 measured |
-| 3 | 8 | Opus 16 kbit/s wideband | 40 ms, 80 B | 2 | 164 B | 58 / 80 ms | −118.6 measured |
-| 4 | 9 | Opus 12 kbit/s wideband | 40 ms, 60 B | 4 | 244 B | 149 / 160 ms | about −121, not measured |
-| 5 | 10 | Opus 6 kbit/s narrowband | 40 ms, 30 B | 4 | 124 B | 149 / 160 ms | about −124, not measured |
-| 6 | 11 | Codec2 3200 | 20 ms, 8 B | 12 | 100 B | 226 / 240 ms | about −127, not measured |
-| 7 | 12 | Codec2 1600 | 40 ms, 8 B | 8 | 68 B | 309 / 320 ms | about −130, not measured |
+| 0 | 5 | Opus 64 kbit/s fullband | 60 ms, 480 B | half a frame (2 packets per frame) | 244 B | 34 / 60 ms | −109.5 |
+| 1 | 6 | Opus 48 kbit/s fullband | 40 ms, 240 B | 1 | 244 B | 28 / 40 ms | −112.5 |
+| 2 | 7 | Opus 24 kbit/s wideband | 40 ms, 120 B | 1 | 124 B | 26 / 40 ms | −115.0 |
+| 3 | 8 | Opus 16 kbit/s wideband | 40 ms, 80 B | 2 | 164 B | 58 / 80 ms | −119.0 |
+| 4 | 9 | Opus 12 kbit/s wideband | 40 ms, 60 B | 4 | 244 B | 149 / 160 ms | −121.2 |
+| 5 | 10 | Opus 6 kbit/s narrowband | 40 ms, 30 B | 4 | 124 B | 149 / 160 ms | −124.5 |
+| 6 | 11 | Codec2 3200 | 20 ms, 8 B | 12 | 100 B | 226 / 240 ms | −127.5 |
+| 7 | 12 | Codec2 1600 | 40 ms, 8 B | 8 | 68 B | 309 / 320 ms | −130.0 |
 
 Why one bandwidth: a rung change is then only an SF change, the chip's SNR
-reading means the same thing on every rung, side detectors remain usable later,
-and the measured half of the ladder is at 1000 kHz. 500 kHz measured about 1 dB
+reading has a common scale across rungs, and side detectors remain usable later.
+In the earlier 16-byte measurements, 500 kHz measured about 1 dB
 better at the one codec rate where both exist (Opus 16 kbit/s: −119.7 against
 −118.6 dBm) but cannot carry 48 or 64 kbit/s. A ninth rung at SF12 / 500 kHz
 with Codec2 700C (617 ms on air per 640 ms of audio, an estimated 3 to 5 dB
@@ -325,10 +332,9 @@ Things to respect when building the table:
 - Keep it as data, with a rung **ID** that goes on the air separate from the
   rung's **position** in the ladder, so rungs can be added or reordered later
   without changing what an ID means.
-- Rungs 4 to 7 are on air 93 to 96 % of the time and have about 10 ms to spare
-  per packet. Whether that is enough depends on latencies not yet measured on
-  hardware. If it is not, move that rung down one codec step
-  (`./build.sh -DMARGIN_MS=20` recomputes).
+- Rungs 4 to 7 are on air 93 to 97% of the time. On hardware, the
+  transmit queue peaked at one packet on each rung in both the 10 s and
+  60 s tests in section 9.4.
 - The 96 kbit/s mode does not fit once the header is added. It stays as a fixed
   rate only.
 
@@ -414,7 +420,8 @@ Receiver-driven, one over behind:
    active thresholds after comparing both receivers.
 3. It sends that as the requested rung in every packet of its own next over.
 4. A station about to transmit uses the last requested rung it received, if it
-   is fresh (start with 30 s).
+   is fresh (within 30 s). Automatic ADR uses rungs 1 through 7 and
+   answers a request for rung 0 with rung 1. Rung 0 is available by pinning.
 
 Rules around that:
 
@@ -426,14 +433,15 @@ Rules around that:
 - No fresh request, or no reply heard between two of this station's own overs:
   use the start rung. Default start rung is 7, so the first over of a
   conversation is Codec2 1600.
-- SNR readings above about +8 dB only mean "strong". That is enough: rung 0
-  needs roughly −2 dB plus margin.
+- The active rung 1 threshold is −1.5 dB before the margin. A step up
+  to rung 1 needs at least +2.5 dB and a complete, loss-free over.
 - Keep the policy a pure function of (SNR samples, loss counts, last request,
   ages) in its own file, so it is unit-tested on the host and tuned without
   touching the streaming code.
 
-The firmware uses the Phase 3 cabled SNR table in section 5. The original
-provisional thresholds were SF5 −2, SF6 −5, SF7 −7.5, SF8 −10, SF9 −13,
+The Phase 3 cabled SNR table in section 5 established the first measured
+thresholds. The original provisional thresholds were SF5 −2, SF6 −5,
+SF7 −7.5, SF8 −10, SF9 −13,
 SF10 −16, SF11 −19, SF12 −21.5 dB. They came from the earlier measurements
 in section 3.3:
 
@@ -452,6 +460,10 @@ recovering. It cannot show that the thresholds are right; that is phase 3 and
 the bench of phase 4.
 
 ### 4.5 Audio and codecs
+
+The design notes and initial resource figures below predate Phase 1.
+See its implementation and timing results in section 5 and the later
+bandwidth decisions in section 9.1.
 
 - **Audio hardware fixed at 48 kHz.** Today the sample rate and the DMA block
   size follow the Opus mode chosen at boot (`main()` passes them to
@@ -792,8 +804,8 @@ all 32 frames and the end flag from A's next over on rung 2 without a reset.
 On the rung 0 capture, B took 1.06 ms from announce RX_DONE on DIO8 to
 BUSY falling after SetRx. A issued the first data SetTx 22.32 ms after its
 announce TX_DONE on DIO8, with B ready 19.22 ms before that command. Keep
-the configured guard at 10 ms. The 125 MS/s trace is in
-`/tmp/adr-phase2-guard.VuPxOY/decoded.txt`.
+the configured guard at 10 ms. The [decoded 125 MS/s guard trace](docs/adr_phase2_guard.txt)
+includes the IRQ, SPI and BUSY events for these intervals.
 
 The host ADR matrix passed 18 scenarios, including the eight rung exchanges,
 lost announce and end packets, missing data, bad headers, and PTT release
@@ -979,10 +991,13 @@ Both boards scored 200 of 200 at the −90 dBm reference. Board A observed
 at the same levels. A separate SF8 cell at −121.5 dBm had one FIFO
 overflow and was discarded.
 
-The SMBV pad markings could not be confirmed afterward, so the absolute
-input estimates remain conditional on the 20 dB correction. A 30 dB pad
-would shift an affected sweep's input estimates 10 dB lower. The
-full-length cabled SNR thresholds use the receiving chip's reported SNR.
+The pad used for either SMBV sweep could not be confirmed afterward.
+The absolute input estimates remain conditional on the nominal 20 dB
+correction. If a sweep used a 30 dB pad, subtract 10 dB from each of its
+published input estimates. The A/B difference applies if both sweeps
+used the same pad value. Packet counts and PER are independent of the pad
+correction. The ADR thresholds come from full-length two-board sweeps
+and use the receiving chip's reported SNR.
 
 Phase 3 is complete. The SNR table covers every rung. The bench uses PA
 row 8 and a nominal 20–52 dB path, with 66 dB of separation from the
@@ -1079,7 +1094,16 @@ margin.
 **Later, if wanted:** side detectors to drop the announce; a listen slot for
 changing rung inside an over; the 500 kHz Codec2 700C rung; nets.
 
-## 6. Measurements still needed
+## 6. Phase 3 measurement plan (historical)
+
+Section 5 records the Phase 3 results. The full-length cabled sweeps
+covered all eight rungs on Board B, and section 9.4 repeated the
+near-1% cells on Board A. The paired SF5 and SF12 readings were taken
+around the SF5 cliff. The SMBV supplied 16-byte tie points on both
+boards, with the absolute pad correction still conditional as
+described in the Phase 3 results.
+
+The original measurement plan follows.
 
 The existing data is enough for phases 0 to 2 and to choose the ladder. The
 signal generator is needed in phase 3, for:
@@ -1122,10 +1146,11 @@ Logic analyzer: DreamSourceLab U3Pro through
 3. **Start rung** of a new conversation: slowest (recommended) or the last one
    used if recent.
 4. **Two stations only** in the first version: acceptable?
-5. **Hardware:** two Discovery boards with LR2021 shields and the LDA-802EH
-   attenuator are attached (section 2). Still to confirm: fixed pads and two
-   50 Ω terminations for the two-station bench test, and the RF cabling, which
-   is not connected yet. Shielding is not needed (section 3.4).
+5. **Hardware:** The cabled ADR bench used two Discovery boards with LR2021
+   shields, a marked 20 dB fixed pad and the Vaunix LDA-802EH. The Phase 3
+   isolation run used two 50 Ω terminations and passed in both directions
+   (section 5). Keep transmit power at the default −5 dBm or lower when
+   an RF cable is connected and ask the owner before changing RF connections.
 6. **LoRa CRC:** left off as today (recommended; frames are played before the
    end of the packet, so it cannot protect audio), or on for a loss statistic
    at 2 bytes per packet.
@@ -1147,7 +1172,12 @@ Logic analyzer: DreamSourceLab U3Pro through
     manual operation, that is the nine fixed rates from 6K to 96K (point 3 of
     section 1).
 
-## 8. Risks
+## 8. Pre-Phase-0 risk register (historical)
+
+See section 5 for the bench outcomes, section 9.2 for the payload check,
+and section 9.4 for the long-over and receiver calibration results.
+PA row 9 remains unverified. The optional asymmetric bench test in
+section 9.4 remains open.
 
 | risk | consequence | handled in |
 |---|---|---|
@@ -1655,9 +1685,17 @@ PTT in turn and heard clear speech on the other board. The LDA was at
 
 ### 9.6 Housekeeping
 
-- Sections 2, 4.1 (last column), 6, 7 (item 5) and 8 still describe the state
-  before phase 0. Bring them up to date or mark them as history.
-- The phase 2 guard trace is cited at `/tmp/adr-phase2-guard.VuPxOY/`, which
-  does not survive a reboot. Copy what is needed to `docs/`.
-- The SMBV pad value (20 or 30 dB) is unconfirmed. It affects the absolute
-  dBm figures only, not ADR, which works from the chip's SNR.
+The starting state, original measurement plan and risk register are
+marked as historical. The ladder table gives the measured Phase 3
+cabled levels and points to the active SNR thresholds. Decision 5
+records the verified bench hardware and power limit.
+
+The Phase 2 guard result links to the
+[decoded trace excerpts](docs/adr_phase2_guard.txt). They preserve the capture
+settings and the events behind the three reported timing intervals.
+
+The SMBV pad value remains unconfirmed. The Phase 3 tables and report
+give absolute input estimates conditional on 20 dB. A 30 dB pad
+would shift the affected sweep by −10 dB. The cabled ADR SNR
+thresholds remain valid. A generator rerun with a verified pad is
+only needed if absolute input levels are required.
