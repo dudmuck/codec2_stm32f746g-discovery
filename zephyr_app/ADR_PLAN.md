@@ -943,7 +943,8 @@ The receiver saw the announce and end packet on all eight overs.
 | 7 | 29.5 | 125 | 0 | 0 | 123 |
 
 **SMBV tie points.** The SMBV100A replayed 200 identical 16-byte LoRa
-packets per cell into Board B through the nominal 20 dB fixed pad.
+packets per cell into Board B. The input estimates assume a 20 dB fixed
+pad.
 The measurements used 917.6 MHz and corrected the generator's RMS level
 by 4.36 dB for SF8 / 1000 kHz and 4.07 dB for SF7 / 500 kHz to estimate
 the level during each burst. Estimated input levels include the nominal
@@ -960,20 +961,26 @@ estimated level. The 1% tie points are about 1.0 dB and 0.1 dB below the
 earlier measurements, respectively. The eight-rung thresholds use the
 full-length, two-board cabled measurements above.
 
-**Board A cross-check.** The same SMBV files, 20 dB pad, and 200-packet
-cells gave the following Board A tie points. The 1% estimates interpolate
-between the two observed cells shown.
+**Board A cross-check.** The same SMBV files and 200-packet cells gave the
+following Board A tie points, with the same 20 dB pad assumption. The 1%
+estimates interpolate between the two observed cells shown.
 
 | Profile | Board A cells bracketing 1% PER | Board A 1% input estimate | Board B 1% input estimate |
 |---------|---------------------------------|--------------------------:|--------------------------:|
 | SF8 / 1000 kHz | −119.0 dBm, 200/200 and −119.5 dBm, 194/200 | −119.17 dBm | −119.63 dBm |
 | SF7 / 500 kHz | −119.0 dBm, 200/200 and −119.5 dBm, 197/200 | −119.33 dBm | −119.75 dBm |
 
-Board A needed about 0.4–0.5 dB more input power at these two tie points.
+With the same pad correction for both sweeps, Board A's tie points are
+about 0.4–0.5 dB higher.
 Both boards scored 200 of 200 at the −90 dBm reference. Board A observed
 9.5% and 35.5% PER on SF8 at −120.0 and −120.5 dBm, and 6% and 15% on SF7
 at the same levels. A separate SF8 cell at −121.5 dBm had one FIFO
 overflow and was discarded.
+
+The SMBV pad markings could not be confirmed afterward, so the absolute
+input estimates remain conditional on the 20 dB correction. A 30 dB pad
+would shift an affected sweep's input estimates 10 dB lower. The
+full-length cabled SNR thresholds use the receiving chip's reported SNR.
 
 Phase 3 is complete. The SNR table covers every rung. The bench uses PA
 row 8 and a nominal 20–52 dB path, with 66 dB of separation from the
