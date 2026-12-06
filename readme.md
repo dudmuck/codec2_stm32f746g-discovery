@@ -1,3 +1,13 @@
+> **The Zephyr app is the preferred firmware.** For the STM32F746G-Discovery
+> with the LR2021 shield, use [`zephyr_app/`](zephyr_app/README.md). It adds
+> adaptive data rate (ADR): the two stations choose the Opus or Codec2 rate
+> the link supports, from Opus 64 kbit/s down to Codec2 1600, with no operator
+> action. The [ADR report](zephyr_app/docs/adr_report.html) (open it in a
+> browser) has the rate ladder, sensitivity and bench results. At the fixed
+> rates the Zephyr app interoperates over the air with the FreeRTOS firmware.
+> The FreeRTOS projects described below still build, but this file has not
+> been updated for the Zephyr app.
+
 ## contains 3 projects
 
 * **passthru**: for checking [stm32f746g-discovery](https://www.st.com/en/evaluation-tools/32f746gdiscovery.html) hardware: LCD-touchscreen, microphone and speaker interface. Requires only one discovery board. Useful for anybody wishing to use this board for audio purpose.
