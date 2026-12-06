@@ -1177,7 +1177,7 @@ what the review found, in the order to do it. The owner approved 9.2
 
 ### 9.1 Opus audio bandwidth per rung
 
-The audio bandwidth of each Opus rung is a cap left over from the time when
+The first ADR version used audio bandwidth caps left over from the time when
 every mode had its own sample rate. `get_mode_sample_rate()` and
 `get_bandwidth_for_rate()` in `opus_wrapper/opus_wrapper.c` make 6K to 12K
 narrowband, 16K and 24K wideband and 32K and up fullband, and
@@ -1220,6 +1220,25 @@ Work:
 *Exit:* each of rungs 2, 3 and 4 either uses the wider bandwidth, within the
 60 % budget and preferred by ear, or keeps its cap with the reason recorded
 here. The host ADR tests and the fixed-rate matrix still pass.
+
+**Board A loopback results.** The owner spoke into the microphone and compared
+the original and wider profiles one at a time. Each run used 40 ms frames
+and complexity 3, with a 24 ms peak encode-plus-decode budget.
+
+| ADR profile | Original cap peak | Wider cap peak | Listening result | Selected cap |
+|---|---:|---:|---|---|
+| 24K | 20.925 ms (601 frames) | 22.372 ms (1,686 frames) | No audible difference | Wideband |
+| 16K | 20.857 ms (1,319 frames) | 22.438 ms (1,345 frames) | No audible difference | Wideband |
+| 12K | 19.619 ms (417 frames) | 20.074 ms (763 frames) | Preferred wideband, with no clicks or gaps | Wideband |
+
+Frame counts cover the full run for each profile, including time between the
+spoken clip and the next command. All six runs reported zero capture overruns,
+speaker starves and discarded frames. The three wider profiles met the
+timing budget at complexity 3. Only ADR rung 4 adopts a wider cap. Fixed
+12K still uses narrowband. Both profiles for each pair remain available
+in local loopback. A host speech spot check produced 250 wideband 60-byte
+frames through ADR rung 4 and 250 narrowband 60-byte frames in fixed 12K,
+both before ADR and after restoring the fixed profile.
 
 ### 9.2 A check byte on the payload
 

@@ -185,6 +185,11 @@ int opus_wrapper_set_profile(struct OPUS_WRAPPER *ow, int mode, int frame_ms)
     return OPUS_OK;
 }
 
+int opus_wrapper_set_max_bandwidth(struct OPUS_WRAPPER *ow, int bandwidth)
+{
+    return ow ? opus_encoder_ctl(ow->encoder, OPUS_SET_MAX_BANDWIDTH(bandwidth)) : OPUS_BAD_ARG;
+}
+
 void opus_wrapper_reset_encoder(struct OPUS_WRAPPER *ow)
 {
     opus_encoder_ctl(ow->encoder, OPUS_RESET_STATE);

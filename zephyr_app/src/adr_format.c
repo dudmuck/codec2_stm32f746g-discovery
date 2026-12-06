@@ -3,19 +3,20 @@
 #include <stddef.h>
 
 #include "codec2.h"
+#include "opus.h"
 #include "opus_wrapper.h"
 
 /* Order is the quality ladder. The explicit IDs are part of the wire format. */
 const struct adr_rung adr_ladder[ADR_RUNG_COUNT] = {
-	/* Name, ID, SF, frame ms, frame bytes, frames/packet, codec, complexity */
-	{ "Opus 64K", 0,  5, 60, 480,  0, OPUS_WRAPPER_MODE_64K, ADR_NO_CODEC2, 1 },
-	{ "Opus 48K", 1,  6, 40, 240,  1, OPUS_WRAPPER_MODE_48K, ADR_NO_CODEC2, 3 },
-	{ "Opus 24K", 2,  7, 40, 120,  1, OPUS_WRAPPER_MODE_24K, ADR_NO_CODEC2, 3 },
-	{ "Opus 16K", 3,  8, 40,  80,  2, OPUS_WRAPPER_MODE_16K, ADR_NO_CODEC2, 3 },
-	{ "Opus 12K", 4,  9, 40,  60,  4, OPUS_WRAPPER_MODE_12K, ADR_NO_CODEC2, 3 },
-	{ "Opus 6K",  5, 10, 40,  30,  4, OPUS_WRAPPER_MODE_6K,  ADR_NO_CODEC2, 5 },
-	{ "Codec2 3200", 6, 11, 20, 8, 12, 0, CODEC2_MODE_3200, 0 },
-	{ "Codec2 1600", 7, 12, 40, 8,  8, 0, CODEC2_MODE_1600, 0 },
+	/* Name, ID, SF, frame ms, frame bytes, frames/packet, codec, complexity, bandwidth cap */
+	{ "Opus 64K", 0,  5, 60, 480,  0, OPUS_WRAPPER_MODE_64K, ADR_NO_CODEC2, 1, OPUS_BANDWIDTH_FULLBAND },
+	{ "Opus 48K", 1,  6, 40, 240,  1, OPUS_WRAPPER_MODE_48K, ADR_NO_CODEC2, 3, OPUS_BANDWIDTH_FULLBAND },
+	{ "Opus 24K", 2,  7, 40, 120,  1, OPUS_WRAPPER_MODE_24K, ADR_NO_CODEC2, 3, OPUS_BANDWIDTH_WIDEBAND },
+	{ "Opus 16K", 3,  8, 40,  80,  2, OPUS_WRAPPER_MODE_16K, ADR_NO_CODEC2, 3, OPUS_BANDWIDTH_WIDEBAND },
+	{ "Opus 12K", 4,  9, 40,  60,  4, OPUS_WRAPPER_MODE_12K, ADR_NO_CODEC2, 3, OPUS_BANDWIDTH_WIDEBAND },
+	{ "Opus 6K",  5, 10, 40,  30,  4, OPUS_WRAPPER_MODE_6K,  ADR_NO_CODEC2, 5, OPUS_BANDWIDTH_NARROWBAND },
+	{ "Codec2 3200", 6, 11, 20, 8, 12, 0, CODEC2_MODE_3200, 0, 0 },
+	{ "Codec2 1600", 7, 12, 40, 8,  8, 0, CODEC2_MODE_1600, 0, 0 },
 };
 
 const struct adr_rung *adr_rung_from_id(uint8_t id)

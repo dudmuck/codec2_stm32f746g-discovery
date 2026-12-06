@@ -54,7 +54,9 @@ accepts `TX_DEV` and `RX_DEV` overrides for the ST-Link by-id paths.
 Select any fixed rate to start the audio. With headphones attached, use
 `L` to start local microphone-to-headphone loopback. Press `n` to advance
 at the next frame boundary or `L` again to return to receive. The sequence
-is Opus 64K, 48K, 24K, 16K, 12K, 6K, then Codec2 3200 and 1600.
+is Opus 64K, 48K, 24K, 16K, 12K, 6K, then Codec2 3200 and 1600. The
+24K, 16K and 12K entries each have a second, wider profile immediately
+after them for a listening comparison.
 The console reports peak encode, decode and combined times, along with
 DMA capture overruns, empty playback blocks and discarded frames.
 
@@ -105,7 +107,8 @@ A station starts on rung 7 and uses a fresh request from the peer on its
 next transmission. The other board follows the announce and returns to
 rendezvous at the end of the over. Press `0` through `7` to pin your
 transmitted rung, or `U` to return to adaptive selection. `?` prints
-ADR counters.
+ADR counters. ADR rung 4 uses wideband Opus at 12K. The fixed-rate 12K
+mode uses narrowband.
 
 `?` also shows the proposed request to the peer and the last request heard.
 The display shows these with the selected transmit rung. Rung selection

@@ -23,6 +23,7 @@ struct adr_rung {
 	int opus_mode;
 	int codec2_mode;
 	int complexity;
+	int opus_max_bandwidth;
 };
 
 struct adr_header {

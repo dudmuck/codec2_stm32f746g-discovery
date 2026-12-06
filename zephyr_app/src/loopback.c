@@ -5,13 +5,32 @@
 #include "app.h"
 #include "audio_pcm.h"
 #include "loopback.h"
+#include "opus.h"
 
 #define PLAYBACK_QUEUE_BLOCKS 8
 #define START_BLOCKS 4
 #define TRANSITION_SAMPLES (AUDIO_RATE_HZ / 200)
 
+static const struct {
+	unsigned rung;
+	const char *name;
+	int bandwidth;
+	int complexity;
+} sequence[] = {
+	{ .rung = 0 }, { .rung = 1 },
+	{ 2, "Opus 24K wideband", OPUS_BANDWIDTH_WIDEBAND, 3 },
+	{ 2, "Opus 24K fullband", OPUS_BANDWIDTH_FULLBAND, 3 },
+	{ 3, "Opus 16K wideband", OPUS_BANDWIDTH_WIDEBAND, 3 },
+	{ 3, "Opus 16K super-wideband", OPUS_BANDWIDTH_SUPERWIDEBAND, 3 },
+	{ 4, "Opus 12K narrowband", OPUS_BANDWIDTH_NARROWBAND, 3 },
+	{ 4, "Opus 12K wideband", OPUS_BANDWIDTH_WIDEBAND, 3 },
+	{ .rung = 5 }, { .rung = 6 }, { .rung = 7 },
+};
+
 static struct {
 	const struct adr_rung *profile;
+	struct adr_rung variant;
+	unsigned step;
 	struct OPUS_WRAPPER *opus;
 	struct adr_codec codec;
 	int saved_mode;
@@ -39,7 +58,8 @@ static int16_t audio_queue[PLAYBACK_QUEUE_BLOCKS][AUDIO_BLOCK_FRAMES];
 static uint8_t packet[OPUS_WRAPPER_MAX_FRAME_BYTES];
 
 struct loopback_report {
-	const struct adr_rung *profile;
+	const char *name;
+	unsigned budget_us;
 	unsigned frames;
 	unsigned encode_max_us;
 	unsigned decode_max_us;
@@ -62,8 +82,8 @@ static void report_thread(void *p1, void *p2, void *p3)
 	for (;;) {
 		k_msgq_get(&loopback_reports, &report, K_FOREVER);
 		printf("Loopback %s: frames=%u encode_max=%u us decode_max=%u us total_max=%u/%u us input_overruns=%u speaker_starves=%u discarded=%u\r\n",
-		       report.profile->name, report.frames, report.encode_max_us,
-		       report.decode_max_us, report.total_max_us, report.profile->frame_ms * 600,
+		       report.name, report.frames, report.encode_max_us,
+		       report.decode_max_us, report.total_max_us, report.budget_us,
 		       report.input_overruns, report.output_starves, report.discarded_frames);
 	}
 }
@@ -74,7 +94,8 @@ K_THREAD_DEFINE(loopback_report_thread, 1536, report_thread, NULL, NULL, NULL,
 static void print_stats(void)
 {
 	const struct loopback_report report = {
-		.profile = state.profile,
+		.name = state.profile->name,
+		.budget_us = state.profile->frame_ms * 600,
 		.frames = state.frames,
 		.encode_max_us = state.encode_max_us,
 		.decode_max_us = state.decode_max_us,
@@ -87,14 +108,25 @@ static void print_stats(void)
 	k_msgq_put(&loopback_reports, &report, K_NO_WAIT);
 }
 
-static bool select_profile(const struct adr_rung *profile)
+static bool select_profile(unsigned step)
 {
+	const struct adr_rung *profile = &adr_ladder[sequence[step].rung];
+
+	if (sequence[step].name != NULL) {
+		state.variant = *profile;
+		state.variant.name = sequence[step].name;
+		state.variant.opus_max_bandwidth = sequence[step].bandwidth;
+		state.variant.complexity = sequence[step].complexity;
+		profile = &state.variant;
+	}
 	if (!adr_codec_open(&state.codec, state.opus, profile, state.profile == NULL)) {
+		printf("Loopback profile unavailable: %s\r\n", profile->name);
 		return false;
 	}
 	memset(input, 0, ADR_INPUT_HISTORY * sizeof(int16_t));
 	state.crossfade = state.profile != NULL;
 	state.profile = profile;
+	state.step = step;
 	state.frames = 0;
 	state.encode_max_us = 0;
 	state.decode_max_us = 0;
@@ -113,7 +145,7 @@ bool loopback_start(struct OPUS_WRAPPER *opus)
 	state.saved_mode = opus_wrapper_get_mode(opus);
 	state.saved_frame_ms = opus_wrapper_get_frame_ms(opus);
 	state.saved_complexity = opus_wrapper_get_complexity(opus);
-	if (!select_profile(adr_ladder)) {
+	if (!select_profile(0)) {
 		return false;
 	}
 	audio_in_flush();
@@ -234,11 +266,10 @@ void loopback_service(void)
 		print_stats();
 	}
 	if (state.next_pending) {
-		unsigned next = (state.profile - adr_ladder + 1) % ADR_RUNG_COUNT;
+		unsigned next = (state.step + 1) % ARRAY_SIZE(sequence);
 
 		state.next_pending = false;
-		if (!select_profile(&adr_ladder[next])) {
-			printf("Loopback profile unavailable: %s\r\n", adr_ladder[next].name);
+		if (!select_profile(next)) {
 			loopback_stop();
 		}
 	}

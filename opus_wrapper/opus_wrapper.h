@@ -92,6 +92,8 @@ struct OPUS_WRAPPER *opus_wrapper_create_ex(int mode, int frame_ms);
 struct OPUS_WRAPPER *opus_wrapper_create_at_rate(int mode, int frame_ms, int sample_rate);
 /* Select a 40 or 60 ms profile between frames, retaining the codec state. */
 int opus_wrapper_set_profile(struct OPUS_WRAPPER *ow, int mode, int frame_ms);
+/* bandwidth is an OPUS_BANDWIDTH_* value from opus_defines.h. */
+int opus_wrapper_set_max_bandwidth(struct OPUS_WRAPPER *ow, int bandwidth);
 void opus_wrapper_reset_encoder(struct OPUS_WRAPPER *ow);
 void opus_wrapper_reset_decoder(struct OPUS_WRAPPER *ow);
 

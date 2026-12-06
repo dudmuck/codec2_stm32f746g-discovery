@@ -23,6 +23,7 @@ bool adr_codec_open(struct adr_codec *codec, struct OPUS_WRAPPER *opus,
 			opus_wrapper_reset_decoder(opus);
 		}
 		if (opus_wrapper_set_profile(opus, rung->opus_mode, rung->frame_ms) != 0 ||
+		    opus_wrapper_set_max_bandwidth(opus, rung->opus_max_bandwidth) != 0 ||
 		    opus_wrapper_set_complexity(opus, rung->complexity) != 0) {
 			return false;
 		}
