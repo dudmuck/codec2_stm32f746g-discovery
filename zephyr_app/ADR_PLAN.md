@@ -392,9 +392,10 @@ no frames left, the end packet carries just the header (104 ms on air at rung
 time and checks for the end flag. It also drops the end packet to check that
 the receiver returns to rendezvous on timeout.
 
-The receive FIFO interrupt threshold includes the header and is configured for
-each rung. The transmitter buffers each data packet before keying, and the
-receiver processes complete frames as they become available in the FIFO.
+On packed rungs the receive FIFO threshold includes the header and one
+frame, so the receiver can process early frames as bytes become available.
+On rungs 0 to 2, the receiver drains the packet at RX_DONE, including the
+payload check byte. The transmitter buffers each data packet before keying.
 
 ### 4.4 Choosing the rung
 
@@ -406,16 +407,17 @@ Receiver-driven, one over behind:
    the station can then request the right rung instead of only one step
    slower. How far an SF12 reading can be trusted for the fast rungs is item 4
    of section 6.
-2. From those it picks the fastest rung whose required SNR is below a low
-   statistic of the over (minimum or 10th percentile, not the mean) minus a
-   margin. Start with 3 dB.
+2. It uses the 10th percentile of valid packet readings (9.3), calculated
+   from a quarter-dB histogram. It picks the fastest rung whose required
+   SNR plus margin is at or below that reading.
 3. It sends that as the requested rung in every packet of its own next over.
 4. A station about to transmit uses the last requested rung it received, if it
    is fresh (start with 30 s).
 
 Rules around that:
 
-- Step down at once; step up only after the margin has held for a whole over.
+- The margin is 3 dB to stay on a rung or slow down and 4 dB to request a
+  faster rung. A step up also needs a complete, loss-free over with payload.
 - If more than a few percent of an over's packets were lost or failed the
   header or payload check, request at least one rung slower than the one used, whatever
   the SNR says.
@@ -1336,16 +1338,16 @@ with the LDA restored to 60 dB.
 
 ### 9.3 Steadier choice of rung
 
-- There is no hysteresis: one threshold serves for stepping up and for
-  staying. `adr_adaptive.py` at the Codec2 boundary, with ±1 dB of jitter per
+- The first policy used the same threshold for stepping up and staying.
+  `adr_adaptive.py` at the Codec2 boundary, with ±1 dB of jitter per
   packet, changes rung 3 times in ten settled overs against a target of 2
   (seen again in the review). On the bench, five held levels gave two cases of
   one change and back.
-- The policy judges an over by its lowest SNR reading. The lowest of many
+- The first policy judged an over by its lowest SNR reading. The lowest of many
   readings is lower than the lowest of few, so a long over is judged more
   severely than a short one at the same level, most of all on the fast rungs:
   10 s is 333 packets on rung 0 and 31 on rung 7. The bench overs lasted about
-  1 s. This is expected from the statistics and has not been measured.
+  1 s before this comparison.
 
 Work:
 
@@ -1363,6 +1365,69 @@ Work:
 boundaries and in both directions, at most two changes in ten settled overs
 and never three in a row; the simulation's three boundary cases meet the same
 target; at one level, 1 s and 30 s overs settle within one rung of each other.
+
+**Baseline duration comparison.** Both cable directions played all 33
+frames with the LDA at 0 dB and measured a median −101 dBm. Numbered 1 s
+and 30 s overs used pinned rungs and the same LDA setting within each
+pair. The table reports all valid packet SNR readings, including the
+announce. Spread is the maximum minus the minimum. The
+[per-over CSV](docs/adr_duration_snr.csv) also records the 10th percentile
+and the minimum across stream packets.
+
+| Rung | LDA | Direction | 1 s min / median / spread (dB) | 30 s min / median / spread (dB) | Minimum drop (dB) | Requested rung, 1 s / 30 s |
+|---:|---:|---|---:|---:|---:|---:|
+| 0 | 4 dB | A → B | 0.25 / 1.75 / 2.25 | 0 / 2 / 3.25 | 0.25 | 1 / 1 |
+| 0 | 4 dB | B → A | 0.25 / 2 / 3.00 | −0.25 / 2 / 3.75 | 0.50 | 1 / 1 |
+| 3 | 13 dB | A → B | −8.25 / −6.875 / 2.00 | −8.50 / −7 / 2.50 | 0.25 | 4 / 4 |
+| 3 | 13 dB | B → A | −8.25 / −6.75 / 1.75 | −9.75 / −7 / 3.50 | 1.50 | 4 / 4 |
+| 7 | 25 dB | A → B | −19.50 / −18.50 / 1.50 | −20.25 / −19 / 2.00 | 0.75 | 7 / 7 |
+| 7 | 25 dB | B → A | −19.25 / −19 / 0.50 | −20 / −19 / 1.50 | 0.75 | 7 / 7 |
+
+The rung 3 B → A comparison exceeded the 1 dB trigger. Its 10th
+percentile was −7.5 dB at both durations. The new policy uses nearest-rank
+10th percentile for valid packet readings and adds 1 dB only when
+requesting a faster rung. The 3% loss cutoff and complete-over requirement
+still apply.
+
+**Rung 1 FIFO correction.** The first adaptive sweep alternated between
+rungs 1 and 2 at LDA 4–6 dB. In pinned controls at 4 dB, all 96 failed
+checks across 566 rung 1 frames had intact audio bytes. Rung 2 played all
+72 control frames at the same setting. With the early FIFO threshold
+interrupt disabled on rungs 0–2, the receiver drains the data at RX_DONE.
+Repeating the same pinned tests on rung 1 then played all 566 frames
+with zero failed checks. Both runs used the same cabled path and PA row 8.
+See the [pinned control CSV](docs/adr_rung1_fifo_bench.csv).
+
+**Stability exit.** The accepted results cover 17 held LDA settings and
+340 settled overs, ten per direction at each setting after two warm-up
+exchanges. The FIFO correction was retested on the three fastest
+boundaries. The four slower boundaries use the original policy run,
+whose packed rungs used the same FIFO threshold as the final firmware.
+Each bracket below spans 1 dB, with the stated rungs most frequent on
+the two sides. The CSV preserves both runs, including the initial
+oscillation. [Held-level CSV](docs/adr_rate_stability.csv)
+
+| Boundary | A → B LDA bracket (dB) | B → A LDA bracket (dB) |
+|---:|---:|---:|
+| 0/1 | 4–5 | 3–4 |
+| 1/2 | 6–7 | 6–7 |
+| 2/3 | 9–10 | 9–10 |
+| 3/4 | 12–13 | 12–13 |
+| 4/5 | 15–16 | 15–16 |
+| 5/6 | 17–18 | 18–19 |
+| 6/7 | 21–22 | 21–22 |
+
+All 6,793 frames played. A → B changed once at 15 dB and once at 18 dB,
+in separate holds. Every other direction and setting held one rung.
+All three simulator boundary cases held one rung with seeded ±1 dB
+packet jitter. At LDA 13 dB both directions used and requested rung 4
+on settled 1 s and 30 s overs, including the 1 s exchange after the long
+overs. The ADR regression tests and all nine host fixed rates passed.
+
+Twelve rung 0 overs still ended by timeout at LDA 3–4 dB. All their
+frames played and the rung stayed steady. The 3% loss rule counts each
+over as sent, so one lost packet in an 18-packet over is already 5.6%.
+Both boards were returned to fixed 16K on PA row 8, with the LDA at 60 dB.
 
 ### 9.4 Tests the first version has not had
 

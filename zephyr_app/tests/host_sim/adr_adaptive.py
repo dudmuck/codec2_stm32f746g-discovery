@@ -72,8 +72,8 @@ def check_fixed_boundary(name, snr, boundary_rung):
         settled = node.transmitted[2:]
         assert all(rung in (boundary_rung, boundary_rung + 1) for rung in settled), (name, a, b)
         switched = [a != b for a, b in zip(settled, settled[1:])]
+        assert sum(switched) <= 2, (name, settled)
         assert not any(all(changes) for changes in zip(switched, switched[1:], switched[2:])), (name, settled)
-        # Report the bench target separately while the simulator jitter is provisional.
         print(f"RATE STABILITY {name}: {sum(switched)} changes (target <=2), {settled}", flush=True)
 
 

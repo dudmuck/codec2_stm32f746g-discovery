@@ -106,7 +106,7 @@ footer a,section a{color:var(--blue)}
 <div class="head">
 <div>
 <h1>ADR ladder: <span class="nw">64 kbit/s</span> to <span class="nw">1.6 kbit/s</span> across 20.5 dB of signal</h1>
-<p class="lede">Phases 0 to 4 of the adaptive data rate plan are complete. On the cabled bench the two boards stepped from Opus 64K down to Codec2 1600 and back up with every frame played. Format version 2 adds a payload CRC-8 to catch damage near the cliff. Rate steadiness at fixed levels has been checked at five settings.</p>
+<p class="lede">Phases 0 to 4 of the adaptive data rate plan are complete. On the cabled bench the two boards stepped from Opus 64K down to Codec2 1600 and back up with every frame played. Format version 2 adds a payload CRC-8 to catch damage near the cliff. The updated rate policy was tested at 17 held settings spanning all seven rung boundaries.</p>
 <p class="meta">STM32F746G-Discovery with LR2021, Zephyr, branch <code>zephyr-adr</code> at 26fbfcd, 5 December 2026. Compiled from the plan, the firmware tables and the three bench CSV files.</p>
 </div>
 <div class="figs">
@@ -159,7 +159,7 @@ footer a,section a{color:var(--blue)}
 <div class="scroll"><table id="t2">
 <thead><tr><th class="n">Rung</th><th>Codec</th><th class="n">Attenuator at 1 %, dB</th><th class="n">Level at 1 %, dBm</th><th class="n">Chip RSSI at 1 %, dBm</th><th class="n">Earlier rig, dBm</th><th class="n">SNR at 1 %, dB</th><th class="n">SNR at 10 %, dB</th><th class="n">Requested from, dB</th><th class="n">Early-frame gate, dB</th></tr></thead>
 <tbody></tbody>
-<caption>Level = −101 dBm (both receivers' reading on row 8 at 0 dB) minus the attenuator setting. Earlier rig: 16-byte packets at 915 MHz from the signal generator, rungs 0 to 3 only. Requested from = 1 % threshold + 3 dB, against the weakest reading in an over. Rung 7 is the fallback and needs no request.</caption>
+<caption>Level = −101 dBm (both receivers' reading on row 8 at 0 dB) minus the attenuator setting. Earlier rig: 16-byte packets at 915 MHz from the signal generator, rungs 0 to 3 only. The table shows the 1 % threshold + 3 dB for staying or slowing. A faster request adds another 1 dB. Both use the 10th-percentile packet SNR. Rung 7 is the fallback and needs no request.</caption>
 </table></div>
 <p style="margin-top:16px">The Phase 3 10 % point sits only 0.3 to 1.1 dB below the 1 % point on each rung. The early-frame gate on rungs 3 to 7 sits 1.25 dB below the measured 1 % point.</p>
 </div>
@@ -197,12 +197,11 @@ footer a,section a{color:var(--blue)}
 <div>
 <h2>Rate policy: the receiver chooses, one over behind</h2>
 <ul class="rules">
-<li>The receiver records the SNR of every packet, the announce included, and takes the minimum over the over.</li>
-<li>It requests the fastest rung whose 1 % threshold plus 3 dB is at or below that minimum.</li>
+<li>The receiver records the SNR of every packet, the announce included, and uses the 10th percentile of its valid readings.</li>
+<li>It requests the fastest eligible rung with 3 dB above its threshold to stay or slow down and 4 dB to step up.</li>
 <li>A request faster than the rung just received needs a complete over, with data, that lost no packets.</li>
 <li>More than 3 % packet loss, including failed payload checks, or an announce with no data after it, forces at least one rung slower.</li>
 <li>The request rides in every header of the receiver's next over. The transmitter uses it if it was heard since its own last over and is at most 30 s old; otherwise it falls back to rung 7.</li>
-<li>No hysteresis. It is deferred until a held-level test shows flapping, and would then apply to step-up only.</li>
 </ul>
 </div>
 <div>
@@ -239,6 +238,7 @@ footer a,section a{color:var(--blue)}
 <h2>Held levels: the rung held in eight of ten cases; the other two switched once and came back</h2>
 <p>Ten exchanges at each of five fixed attenuator settings, after two settling exchanges (shown faded). Each cell is the rung that station transmitted, chosen by the other station's request. All 2,345 settled frames played. The target is at most two changes in ten settled overs and never three changes in a row; both switches meet it.</p>
 <div class="scroll"><div class="grid12" id="held"></div></div>
+<p>The Section 9.3 follow-up tested all seven boundaries after adopting the 10th percentile and an extra 1 dB to step up. Each ten-over hold had at most one rung change, and all 6,793 frames played. See the <a href="adr_rate_stability.csv">held-level CSV</a> and the <a href="../ADR_PLAN.md">plan results</a>.</p>
 <p class="meta" style="margin-top:12px">At 5 dB (both directions), 9 dB (A → B) and 13 dB (both), the held runs settled one or two rungs slower than the threshold table and the sweep at neighbouring settings, so the link may have been 1 to 2 dB weaker in that session. A reference reading at 0 dB before the next run would show whether the bench moved. The host test at the Codec2 boundary exceeded two changes under seeded ±1 dB per-packet jitter.</p>
 </div>
 </section>
@@ -269,7 +269,7 @@ footer a,section a{color:var(--blue)}
 <div>
 <ul class="rules" style="margin-top:6px">
 <li><b>Pad caveat.</b> The generator's pad markings could not be confirmed, so its absolute estimates assume 20 dB; a 30 dB pad would move them 10 dB lower. The rung thresholds use the chip's SNR and do not depend on this.</li>
-<li><b>Announce reading.</b> Near the SF5 cliff, SF12 reads 0.75 to 1 dB lower SNR than SF5. The announce is part of the over's minimum, so requests err toward slower rungs.</li>
+<li><b>Announce reading.</b> Near the SF5 cliff, SF12 reads 0.75 to 1 dB lower SNR than SF5. The announce supplies a reading if stream data is lost and remains part of the over’s SNR sample.</li>
 <li><b>Isolation.</b> Estimated radiated loss between the boards is 118 dB. With both shields terminated, 200 rung 7 packets each way produced no completed packet, leaving 66 dB of separation at full attenuation.</li>
 </ul>
 </div>
@@ -280,7 +280,7 @@ footer a,section a{color:var(--blue)}
 <div class="wrap">
 <h2>Open items</h2>
 <ul class="rules">
-<li><b>Steadiness near boundaries.</b> Hold more settings, at 4, 8, 10, 14, 16, 20 and 22 dB where the two directions disagreed in the sweep, with controls at 0, 12, 18 and 26 dB. Add hysteresis only if a boundary flaps.</li>
+<li><b>Rung 0 end flag.</b> Some short overs at 3–4 dB LDA ended by timeout with every audio frame played.</li>
 <li><b>Speech coverage.</b> One B → A clip, and one on a middle rung such as 2 or 4.</li>
 <li><b>Memory.</b> Stack and heap high-water marks in ADR mode have not been read since Phase 1.</li>
 <li><b>Boot mode.</b> The firmware boots in fixed mode; a build option to boot into ADR is the owner's call.</li>

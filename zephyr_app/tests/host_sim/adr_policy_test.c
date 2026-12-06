@@ -1,7 +1,15 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "adr_policy.h"
+
+static void set_snr(struct adr_over_quality *quality, int8_t snr)
+{
+	memset(quality->snr_histogram, 0, sizeof(quality->snr_histogram));
+	quality->snr_samples = 0;
+	adr_policy_record_snr(quality, snr);
+}
 
 int main(void)
 {
@@ -26,21 +34,23 @@ int main(void)
 	assert(adr_policy_tx_rung(ADR_REQUEST_NONE, ADR_REQUEST_NONE, true, 1) == ADR_START_RUNG);
 
 	struct adr_over_quality over = {
-		.min_snr = adr_required_snr(0) + 12,
 		.packets = 100,
-		.have_snr = true,
 		.ended = true,
 	};
 
+	set_snr(&over, adr_required_snr(0) + 12);
+	assert(adr_policy_request(0, &over) == 0);
+	assert(adr_policy_request(1, &over) == 1);
+	set_snr(&over, adr_required_snr(0) + 16);
 	assert(adr_policy_request(5, &over) == 0);
-	over.min_snr--;
+	set_snr(&over, adr_required_snr(0) + 15);
 	assert(adr_policy_request(5, &over) == 1);
 	over.ended = false;
 	assert(adr_policy_request(5, &over) == 5);
-	over.min_snr = adr_required_snr(6) + 12;
+	set_snr(&over, adr_required_snr(6) + 12);
 	assert(adr_policy_request(5, &over) == 6);
 
-	over.min_snr = 40;
+	set_snr(&over, 40);
 	over.ended = true;
 	over.packets = 97;
 	over.lost = 3;
@@ -55,8 +65,19 @@ int main(void)
 	over.ended = false;
 	assert(adr_policy_request(3, &over) == 4);
 	assert(adr_policy_request(ADR_START_RUNG, &over) == ADR_START_RUNG);
-	over.have_snr = false;
-	assert(adr_policy_request(3, &over) == ADR_REQUEST_NONE);
+
+	struct adr_over_quality noisy = { .ended = true, .packets = 11 };
+
+	assert(adr_policy_request(1, &noisy) == ADR_REQUEST_NONE);
+	adr_policy_record_snr(&noisy, 4);
+	for (int i = 0; i < 9; i++) {
+		adr_policy_record_snr(&noisy, 12);
+	}
+	assert(adr_policy_request(1, &noisy) == 1);
+	adr_policy_record_snr(&noisy, 12);
+	assert(adr_policy_request(1, &noisy) == 0);
+	adr_policy_record_snr(&noisy, 4);
+	assert(adr_policy_request(1, &noisy) == 1);
 
 	puts("PASS ADR policy");
 	return 0;

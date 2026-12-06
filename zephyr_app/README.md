@@ -124,9 +124,10 @@ frames concealed. Use format v2 firmware on both ADR stations.
 
 Every rung uses 1000 kHz, CR 4/5 and a 3-byte ADR header, so a rung change
 is only an SF change. Each over starts with an announce on SF12 that names
-the rung. The receiver records the SNR of every packet and, in its next
-over, requests the fastest rung whose threshold is at least 3 dB below the
-over's weakest reading.
+the rung. The receiver estimates the 10th percentile of packet SNR over
+the over and requests the fastest eligible rung in its next reply. The
+margin above the rung's threshold is 3 dB to stay or slow down and 4 dB
+to step up. Faster requests also require a complete, loss-free over.
 
 | Rung | SF | Codec | Frames per packet | Level at 1 % PER (dBm) | SNR threshold (dB) |
 |-----:|---:|-------|------------------:|-----------------------:|-------------------:|

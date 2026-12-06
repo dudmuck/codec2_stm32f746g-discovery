@@ -158,6 +158,11 @@ static void clear_rx(void)
 static void configure_modem(unsigned bw, unsigned sf, unsigned threshold, bool receive)
 {
 	lr20xx_radio_fifo_flag_t rx_flags, tx_flags;
+	lr20xx_radio_fifo_flag_t rx_irqs = LR20XX_RADIO_FIFO_FLAG_OVERFLOW;
+
+	if (threshold != 0) {
+		rx_irqs |= LR20XX_RADIO_FIFO_FLAG_THRESHOLD_HIGH;
+	}
 
 	radio_lock();
 	lorahal.standby();
@@ -166,8 +171,7 @@ static void configure_modem(unsigned bw, unsigned sf, unsigned threshold, bool r
 	lr20xx_system_clear_irq_status(NULL, LR20XX_SYSTEM_IRQ_ALL_MASK);
 	fifo_rx_overflow = 0;
 	lorahal.loRaModemConfig(bw, sf, 1);
-	lr20xx_radio_fifo_cfg_irq(NULL,
-		LR20XX_RADIO_FIFO_FLAG_THRESHOLD_HIGH | LR20XX_RADIO_FIFO_FLAG_OVERFLOW,
+	lr20xx_radio_fifo_cfg_irq(NULL, rx_irqs,
 		LR20XX_RADIO_FIFO_FLAG_UNDERFLOW, threshold, 0, 0, 0);
 	if (receive) {
 		lorahal.rx(0);
@@ -696,10 +700,7 @@ static void record_packet(struct radio_rx_metrics metrics, int seq, bool payload
 {
 	rx_quality.packets += payload;
 	if (metrics.valid) {
-		if (!rx_quality.have_snr || metrics.snr_quarter_db < rx_quality.min_snr) {
-			rx_quality.min_snr = metrics.snr_quarter_db;
-		}
-		rx_quality.have_snr = true;
+		adr_policy_record_snr(&rx_quality, metrics.snr_quarter_db);
 		rx_previous = metrics;
 	}
 	trace_packet(rx_rung->id, seq, metrics);
@@ -882,8 +883,9 @@ static void receive_announce(void)
 		remove_packet(length);
 		return;
 	}
-	unsigned threshold = ADR_HEADER_BYTES +
-		(rung->frames_per_packet ? rung->frame_bytes : rung->frame_bytes / 2);
+	/* A single frame or half frame cannot be decoded until RX_DONE and
+	 * the payload CRC. Drain those packets once, including the trailer. */
+	unsigned threshold = rung->frames_per_packet > 1 ? ADR_HEADER_BYTES + rung->frame_bytes : 0;
 	bool interrupted = state == ADR_RECEIVE;
 	unsigned old_rung = 0, old_frames = 0;
 
@@ -903,7 +905,7 @@ static void receive_announce(void)
 		return;
 	}
 	rx_rung = rung;
-	rx_quality = (struct adr_over_quality){0};
+	memset(&rx_quality, 0, sizeof(rx_quality));
 	rx_frames_at_announce = stats.rx_frames;
 	rx_previous = (struct radio_rx_metrics){0};
 	record_packet(metrics, -1, false);
