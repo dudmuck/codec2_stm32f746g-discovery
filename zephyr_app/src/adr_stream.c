@@ -117,6 +117,7 @@ static unsigned rx_test_seq;
 static struct {
 	unsigned tx_frames, rx_frames, concealed, bad_frames, bad_headers;
 	unsigned announces, end_flags, timeouts, tx_overflow, mic_overruns;
+	unsigned tx_queue_peak;
 	unsigned gated, wrong_played, good_concealed;
 	unsigned payload_crc_fail, failed_packet_played;
 } stats;
@@ -356,10 +357,11 @@ void adr_print_stats(void)
 	unsigned tx_frames = stats.tx_frames;
 	unsigned tx_overflow = stats.tx_overflow;
 	unsigned mic_overruns = stats.mic_overruns;
+	unsigned tx_queue_peak = stats.tx_queue_peak;
 	radio_unlock();
-	printf("ADR stats: tx=%u rx=%u concealed=%u bad=%u headers=%u announce=%u end=%u timeout=%u overflow=%u mic_overruns=%u\r\n",
+	printf("ADR stats: tx=%u rx=%u concealed=%u bad=%u headers=%u announce=%u end=%u timeout=%u overflow=%u mic_overruns=%u tx_queue_peak=%u\r\n",
 	       tx_frames, stats.rx_frames, stats.concealed, stats.bad_frames, stats.bad_headers,
-	       stats.announces, stats.end_flags, stats.timeouts, tx_overflow, mic_overruns);
+	       stats.announces, stats.end_flags, stats.timeouts, tx_overflow, mic_overruns, tx_queue_peak);
 	printf("ADR quality: tx_rung=%u request_to_peer=%u request_from_peer=%u gated=%u wrong_played=%u good_concealed=%u pa_row=%u pinned=%u payload_crc_fail=%u failed_packet_played=%u (15=no request)\r\n",
 	       state >= ADR_TX_ANNOUNCE ? tx_rung->id : next_tx_rung(), request_to_peer,
 	       request_from_peer, stats.gated, stats.wrong_played, stats.good_concealed,
@@ -453,6 +455,7 @@ void adr_encode_over(void)
 			}
 			memcpy(&tx_queue[tx_queued], bytes, count);
 			tx_queued += count;
+			stats.tx_queue_peak = MAX(stats.tx_queue_peak, tx_queued);
 			tx_over_frames++;
 			stats.tx_frames++;
 		} else {
@@ -529,6 +532,7 @@ static void begin_tx(void)
 	radio_lock();
 	tx_busy = false;
 	tx_queued = 0;
+	stats.tx_queue_peak = 0;
 	tx_over_frames = 0;
 	tx_seq = 0;
 	tx_half = 0;

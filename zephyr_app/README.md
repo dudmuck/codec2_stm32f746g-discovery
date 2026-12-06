@@ -117,6 +117,8 @@ audio. The receiver checks it before playing the packet's last frame and
 scores a failed check as packet loss. Early frames on packed rungs use the
 preceding SNR reading with a gate 1.25 dB below the measured rung threshold.
 `?` reports failed payload checks and early frames played from those packets.
+`tx_queue_peak` is the peak number of audio bytes queued during the current
+or most recent transmission. It resets at the start of each over.
 `T` enables known test frames and counts corrupt frames played and intact
 frames concealed. Use format v2 firmware on both ADR stations.
 

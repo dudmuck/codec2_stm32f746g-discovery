@@ -1435,8 +1435,9 @@ Both boards were returned to fixed 16K on PA row 8, with the LDA at 60 dB.
    packet. The transmitter queues a whole packet before keying. If the time
    from TX done to the next TX start is longer than that, the queue
    (`tx_queue`, 2048 bytes) and the audio delay grow through the over, and no
-   counter shows it until the queue overflows. Every test over lasted 1 to
-   10 s. Add the high-water mark of `tx_queued` to the `?` output, then run
+   counter shows it until the queue overflows. Earlier overs generally lasted
+   1 to 10 s, with selected 30 s runs in 9.3. Add the high-water mark of
+   `tx_queued` to the `?` output, then run
    60 s overs on rungs 4 to 7. *Exit:* the mark is the same after 60 s as
    after 10 s and stays under two packets; `overflow=0`.
 2. **Speech on every rung over the radio, both directions.** By ear so far:
@@ -1454,6 +1455,30 @@ Both boards were returned to fixed 16K on PA row 8, with the LDA at 60 dB.
    level. If the SNR at 1 % differs by more than 0.5 dB, measure all eight
    rungs on A and use the more cautious value.
 5. Optional: an asymmetric link on the bench. Row 9 is still unverified.
+
+**Long cabled overs.** The `?` output now includes `tx_queue_peak`, the
+maximum queued audio bytes for the current or most recent over. At 0 dB LDA
+and PA row 8, Board A sent a 10 s and a 60 s numbered over on each slow
+rung. Every peak equalled one packet of audio at both durations. There
+were zero transmit overflows and zero capture overruns. Board B played
+all 8,750 frames. [Queue CSV](docs/adr_tx_queue_bench.csv)
+
+| Rung | Peak at 10 s | Peak at 60 s | Queued audio in two packets |
+|---:|---:|---:|---:|
+| 4 | 240 B | 240 B | 480 B |
+| 5 | 120 B | 120 B | 240 B |
+| 6 | 96 B | 96 B | 192 B |
+| 7 | 64 B | 64 B | 128 B |
+
+**Cabled speech checks.** The owner listened to one cue at a time, with
+all eight rungs pinned in each direction at 0 dB LDA and PA row 8.
+All 3,558 transmitted frames reached playback. The owner reported
+intelligible speech without clicks or gaps throughout. The owner judged
+Opus 6K and Codec2 3200 close in perceived speech quality overall. The
+A → B clip gave Opus a slight subjective edge, and the B → A clips
+sounded about equally clear. Opus is a general-audio codec, while Codec2
+is designed for speech. The clips establish no consistent speech
+preference. [Listening CSV](docs/adr_rung_speech.csv)
 
 ### 9.5 Ladder options
 

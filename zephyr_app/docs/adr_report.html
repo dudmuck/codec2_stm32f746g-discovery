@@ -217,6 +217,7 @@ footer a,section a{color:var(--blue)}
 <div class="wrap">
 <h2>Bench sweep: going down, the rung matches the threshold table in 25 of 26 overs</h2>
 <p>Phase 4 swept the attenuator from 0 to 26 dB and back in 2 dB steps, one numbered over each way per step, 56 overs in all. Every frame played. The grey band is the rung the threshold table predicts at that level. Going down, only A → B at 8 dB ran one rung slow. Going up, both directions trail the table by up to two rungs, as expected when each request comes from the previous over, 2 dB weaker, and a faster request needs a clean over.</p>
+<p>In Section 9.4 the owner listened to each rung in both directions over the cable. All 3,558 frames reached playback with no reported clicks or gaps. Opus 6K and Codec2 3200 sounded close for speech overall. See the <a href="adr_rung_speech.csv">listening results</a>.</p>
 <div class="two">
 <div><h3>Sweeping down, strong to weak</h3><div class="fig sm"><svg id="swDown" role="img" aria-label="Rung against attenuator setting while sweeping down"></svg></div></div>
 <div><h3>Sweeping up, weak to strong</h3><div class="fig sm"><svg id="swUp" role="img" aria-label="Rung against attenuator setting while sweeping up"></svg></div></div>
@@ -281,7 +282,7 @@ footer a,section a{color:var(--blue)}
 <h2>Open items</h2>
 <ul class="rules">
 <li><b>Rung 0 end flag.</b> Some short overs at 3–4 dB LDA ended by timeout with every audio frame played.</li>
-<li><b>Speech coverage.</b> One B → A clip, and one on a middle rung such as 2 or 4.</li>
+<li><b>Changing path.</b> The antenna fading check requires the owner to change the RF hookup.</li>
 <li><b>Memory.</b> Stack and heap high-water marks in ADR mode have not been read since Phase 1.</li>
 <li><b>Boot mode.</b> The firmware boots in fixed mode; a build option to boot into ADR is the owner's call.</li>
 <li><b>Plan text.</b> Sections 2, 4.5, 6, 7 (decision 5) and 8 of <code>ADR_PLAN.md</code> describe the starting state, and one trace is cited from a <code>/tmp</code> path.</li>
