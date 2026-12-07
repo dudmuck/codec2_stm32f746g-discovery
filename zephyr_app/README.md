@@ -140,30 +140,33 @@ the over and requests the fastest eligible rung in its next reply. The
 margin above the rung's threshold is 3 dB to stay or slow down and 4 dB
 to step up. Faster requests also require a complete, loss-free over.
 
-| Rung | SF | Codec | Frames per packet | Level at 1 % PER (dBm) | SNR threshold (dB) |
-|-----:|---:|-------|------------------:|-----------------------:|-------------------:|
-| 0 | 5 | Opus 64 kbit/s | ½ (2 packets) | −109.5 | −1.25 |
-| 1 | 6 | Opus 48 kbit/s | 1 | −112.5 | −4.75 |
-| 2 | 7 | Opus 24 kbit/s | 1 | −115.0 | −7.25 |
-| 3 | 8 | Opus 16 kbit/s | 2 | −119.0 | −10.25 |
-| 4 | 9 | Opus 12 kbit/s | 4 | −121.2 | −12.75 |
-| 5 | 10 | Opus 6 kbit/s | 4 | −124.5 | −15.75 |
-| 6 | 11 | Codec2 3200 | 12 | −127.5 | −18.5 |
-| 7 | 12 | Codec2 1600 | 8 | −130.0 | −21.75 |
-| 8 | 12 | Codec2 700C | 16 | — | −24.25 (provisional) |
+| Rung | SF | BW (kHz) | Codec | Frames per packet | Level at 1 % PER (dBm) | SNR threshold (dB) |
+|-----:|---:|---------:|-------|------------------:|-----------------------:|-------------------:|
+| 0 | 5 | 1000 | Opus 64 kbit/s | ½ (2 packets) | −108.6 | −1.25 |
+| 1 | 6 | 1000 | Opus 48 kbit/s | 1 | −111.9 | −4.75 |
+| 2 | 7 | 1000 | Opus 24 kbit/s | 1 | −114.4 | −7.25 |
+| 3 | 8 | 1000 | Opus 16 kbit/s | 2 | −117.5 | −10.25 |
+| 4 | 9 | 1000 | Opus 12 kbit/s | 4 | −119.7 | −12.75 |
+| 5 | 10 | 1000 | Opus 6 kbit/s | 4 | −123.1 | −15.75 |
+| 6 | 11 | 1000 | Codec2 3200 | 12 | −125.7 | −18.5 |
+| 7 | 12 | 1000 | Codec2 1600 | 8 | −129.2 | −21.75 |
+| 8 | 12 | 500 | Codec2 700C | 16 | ≈ −132.7 | −24.25 (provisional) |
 
-The active SNR thresholds come from the full-length cabled sweep on
-the newer LR2021 shield design (Section 9.7). The level column shows the
-historical Phase 3 Board B results, calculated from −101 dBm at
-0 dB LDA. The rung 8 threshold comes from the newer-shield 500 kHz
-measurements in section 9.8, with a 2.75 dB bandwidth correction.
-See [ADR_PLAN.md](ADR_PLAN.md) for both sets of measurements.
+The thresholds and levels come from the full-length cabled sweep on
+the newer LR2021 shield design (Section 9.7): Board B sent and Board A
+received, and the level is −99 dBm, Board A's reading at 0 dB LDA, minus
+the LDA setting at 1 % PER. Rung 8 was measured against rung 7 in both
+directions in section 9.8. Its level is rung 7's less the 3.46 dB measured
+between them in the same direction. Its threshold is on the 1000 kHz SNR
+scale: the mean raw 1 % reading at 500 kHz, −21.50 dB, less 2.75 dB.
+See [ADR_PLAN.md](ADR_PLAN.md) for the measurements and the Phase 3
+values.
 
 [docs/adr_report.html](docs/adr_report.html) is a report on ADR: the ladder
 chart, the codec and packet table, sensitivity and thresholds, the rate
-policy and audio gate, the Phase 4 sweep, the held-level and gate follow-up
-results, calibration notes and the open items. Open it in a browser:
-GitHub shows only its source.
+policy and audio gate, the version 3 sweep to rung 8 and back, the
+held-level and gate follow-up results, calibration notes and the open
+items. Open it in a browser: GitHub shows only its source.
 
 ### ADR bench measurement
 
