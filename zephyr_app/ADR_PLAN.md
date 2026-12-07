@@ -306,7 +306,7 @@ Full stream packets have a three-byte application header and a one-byte
 payload check (4.3). Packet timing comes from `tests/adr/build/ladder`
 built with `-DHDR=4`. The level column gives the historical Phase 3
 Board B estimates from the full-length v1 cabled PER sweep in section 5.
-The active ADR thresholds are in section 9.4.
+The active ADR thresholds are in section 9.7.
 
 | rung | SF | codec | codec frame | frames per packet | payload | time on air / audio carried | Board B level at 1% PER (dBm) |
 |---|---|---|---|---|---|---|---|
@@ -416,8 +416,8 @@ Receiver-driven, one over behind:
    of section 6.
 2. It uses the 10th percentile of valid packet readings (9.3), calculated
    from a quarter-dB histogram. It picks the fastest rung whose required
-   SNR plus margin is at or below that reading. Section 9.4 gives the
-   active thresholds after comparing both receivers.
+   SNR plus margin is at or below that reading. Section 9.7 gives the
+   active thresholds measured on the newer LR2021 shield.
 3. It sends that as the requested rung in every packet of its own next over.
 4. A station about to transmit uses the last requested rung it received, if it
    is fresh (within 30 s). Automatic ADR uses rungs 1 through 7 and
@@ -433,8 +433,8 @@ Rules around that:
 - No fresh request, or no reply heard between two of this station's own overs:
   use the start rung. Default start rung is 7, so the first over of a
   conversation is Codec2 1600.
-- The active rung 1 threshold is −1.5 dB before the margin. A step up
-  to rung 1 needs at least +2.5 dB and a complete, loss-free over.
+- The active rung 1 threshold is −4.75 dB before the margin. A step up
+  to rung 1 needs at least −0.75 dB and a complete, loss-free over.
 - Keep the policy a pure function of (SNR samples, loss counts, last request,
   ages) in its own file, so it is unit-tested on the host and tuned without
   touching the streaming code.
@@ -1151,6 +1151,9 @@ Logic analyzer: DreamSourceLab U3Pro through
    isolation run used two 50 Ω terminations and passed in both directions
    (section 5). Keep transmit power at the default −5 dBm or lower when
    an RF cable is connected and ask the owner before changing RF connections.
+   Disconnect USB power before exchanging a shield and power-cycle both
+   boards after a hardware change before measuring. The design basis
+   uses the newer LR2021 shield. Both boards now have that design.
 6. **LoRa CRC:** left off as today (recommended; frames are played before the
    end of the packet, so it cannot protect audio), or on for a loss statistic
    at 2 bytes per packet.
@@ -1361,6 +1364,9 @@ exit criterion was therefore missed. On packed rungs the early frames
 still depend on the SNR gate and can pass before the checksum or be
 concealed even when the packet passes it.
 
+The rung 1 rows above predate the FIFO correction in `71cc619` (section 9.3).
+They describe the original receive path.
+
 One rung 6 over at LDA 25.6 dB failed every observed stream header check. The repeat
 at that setting lost 4 of 51 audio packets. At LDA 20 dB the stronger rung 6
 control played all 601 frames with zero CRC failures. The CSV retains
@@ -1460,8 +1466,10 @@ packet jitter. At LDA 13 dB both directions used and requested rung 4
 on settled 1 s and 30 s overs, including the 1 s exchange after the long
 overs. The ADR regression tests and all nine host fixed rates passed.
 
-Twelve rung 0 overs still ended by timeout at LDA 3–4 dB. All their
-frames played and the rung stayed steady. The 3% loss rule counts each
+At LDA 3–4 dB, the final held runs had twelve rung 0 end timeouts B → A,
+with the older shield receiving, and two A → B, with the newer shield
+receiving. All their frames played and the rung stayed steady.
+The 3% loss rule counts each
 over as sent, so one lost packet in an 18-packet over is already 5.6%.
 Both boards were returned to fixed 16K on PA row 8, with the LDA at 60 dB.
 
@@ -1520,12 +1528,13 @@ preference. [Listening CSV](docs/adr_rung_speech.csv)
 LDA and PA row 8 at 917.6 MHz with full v2 packet lengths. Both
 directions received all 67 reference packets at 0 dB LDA with median
 signal RSSI of −101 dBm. The SNR difference on rungs 0 and 3 exceeded
-0.5 dB, so the reverse run covered all eight rungs. The firmware uses
-the more cautious SNR from the near-1% measurements for each rung.
+0.5 dB, so the reverse run covered all eight rungs. At the time the
+firmware used the more cautious SNR from the near-1% measurements. The
+newer-shield thresholds in section 9.7 supersede these values.
 These are empirical operating thresholds. A 200-packet cell has a
 wide confidence interval for a 1% error rate.
 
-| Rung | Board A RX LDA | Errors / packets | PER | Board A median SNR | Earlier Board B threshold | Active threshold |
+| Rung | Board A RX LDA | Errors / packets | PER | Board A median SNR | Earlier Board B threshold | Previous threshold |
 |---:|---:|---:|---:|---:|---:|---:|
 | 0 | 3.3 dB | 9 / 600 | 1.5% | +2.25 dB | −1.75 dB | +2.25 dB |
 | 1 | 7.0 dB | 1 / 200 | 0.5% | −1.50 dB | −4.00 dB | −1.50 dB |
@@ -1546,6 +1555,20 @@ earlier sensitivity readings at some settings. The 95% Wilson
 intervals are 0.79–2.83% for the selected rung 0 cell and 0.46–2.16%
 for rung 3. The pooled entries use the median of the trial medians
 for SNR. [Calibration CSV](docs/adr_board_a_per.csv)
+
+**LR2021 shield swap follow-up.** The owner identified the original
+Board A shield as the older LR2021 design. For this comparison, it
+moved to Board B. The Discovery boards stayed in place and the 20 dB pad and
+LDA remained in the same RF path. At 917.6 MHz on rung 0 and 5.4 dB
+LDA, Board A's receive PER fell from 12.00% to 0.75% after the swap,
+while Board B's rose from 0.00% to 2.00%. Board A's median SNR and
+signal RSSI stayed at 0.0 dB and −107 dBm. Board A also improved on
+rungs 1 and 3. The swap changed both the transmit and receive shields
+and reseated both connections. The owner selected the newer shield
+design as the calibration basis and later replaced the older shield
+on Board B with another newer-design shield. The earlier Board A
+receive results describe the older design and are historical.
+[Shield swap results](../results/lr2021_shield_swap_sensitivity.md)
 
 **Antenna path changes.** The owner fitted antennas on both shields and
 the radios used PA row 0. The owner then added a nominal 30 dB pad at
@@ -1603,11 +1626,13 @@ options and what was decided:
      described rungs 0 and 1 in the same words, and in 9.1 heard no
      difference between wideband and fullband at 24K. The two rungs have not
      been compared directly.
-   - Rung 0 needs 3.75 dB more SNR than rung 1 (+2.25 against −1.5 dB, the
-     thresholds of 9.4; the first version had 2.25 dB between them).
+   - In the earlier calibration, rung 0 needed 3.75 dB more SNR than
+     rung 1 (+2.25 against −1.5 dB in 9.4). The newer-shield thresholds
+     differ by 3.5 dB (−1.25 against −4.75 dB in 9.7).
    - Rung 0 is the rung that depends most on the direction. Board A receives
-     it 4 dB worse than Board B (+2.25 against −1.75 dB) and the cause is not
-     known; rungs 5 to 7 agree within 0.5 dB.
+     it 4 dB worse than Board B (+2.25 against −1.75 dB) in the original
+     measurements. Rungs 5 to 7 agree within 0.5 dB. The later shield swap
+     follow-up is recorded in section 9.4.
    - Over antennas with a strong signal, rung 0 from B to A played 180 of 184
      frames. Rung 0 from A to B played 253 of 253, and rungs 1 and 2 from B to
      A played 175 of 175 (`docs/adr_antenna_fade.csv`; a small sample).
@@ -1655,10 +1680,8 @@ overs in each direction all use rung 1. With rung 0 pinned on one board, its
 overs are played in full. With ADR off, fixed 64K passes audio in both
 directions.
 
-The boundary table of 9.3 was measured with the thresholds of the first
-version. The thresholds of 9.4 are higher by 2.5 dB on rung 1, by 1 to
-1.25 dB on rungs 2 to 4 and by 0.25 dB on rungs 5 and 6, so the boundaries
-now lie at lower LDA settings than that table shows.
+The boundary table of 9.3 used the first-version thresholds. Section 9.7
+records the checkpoints for the newer shields and their calibrated thresholds.
 
 **Host results.** The policy unit test, all 15 adaptive scenarios,
 all 31 manual ADR cases, and all nine fixed Opus rates passed.
@@ -1699,3 +1722,68 @@ give absolute input estimates conditional on 20 dB. A 30 dB pad
 would shift the affected sweep by −10 dB. The cabled ADR SNR
 thresholds remain valid. A generator rerun with a verified pad is
 only needed if absolute input levels are required.
+
+### 9.7 Calibration for newer LR2021 shields
+
+Both Discovery boards now use the newer shield design. The owner
+power-cycled both boards after replacing Board B's older shield.
+Board B sent full-length v2 numbered packets at 917.6 MHz on boot
+PA row 8 through the 20 dB fixed pad and LDA to Board A. The two-way
+0 dB reference passed 200/200 packets per direction. Median signal
+RSSI was −101 dBm A → B and −99 dBm B → A.
+
+The sweep used 7,200 calibration packets in 200-packet cells,
+in addition to four 200-packet reference bursts. The fit pools adjacent
+attenuation cells when observed PER decreases as attenuation rises.
+It interpolates the resulting PER curve and the corresponding median
+SNR at 1% PER, then rounds the SNR toward stronger signal to 0.25 dB.
+The policy keeps the 3 dB stay margin, the additional 1 dB step-up
+margin, and automatic rungs 1 through 7. The early-frame gate remains
+1.25 dB below the calibrated threshold. The calibration uses the
+receiving chip’s SNR. [Calibration CSV](docs/adr_newer_shield_calibration.csv)
+
+| Rung | LDA at fitted 1% PER | Fitted SNR | Active SNR threshold |
+|---:|---:|---:|---:|
+| 0 | 9.64 dB | −1.33 dB | −1.25 dB |
+| 1 | 12.90 dB | −4.75 dB | −4.75 dB |
+| 2 | 15.38 dB | −7.45 dB | −7.25 dB |
+| 3 | 18.55 dB | −10.25 dB | −10.25 dB |
+| 4 | 20.73 dB | −12.83 dB | −12.75 dB |
+| 5 | 24.09 dB | −15.96 dB | −15.75 dB |
+| 6 | 26.73 dB | −18.67 dB | −18.5 dB |
+| 7 | 30.22 dB | −21.80 dB | −21.75 dB |
+
+**Section 9.2 recheck.** Board A received numbered audio on rungs 0–2
+with the corrected FIFO path. The selected cells played 1,499 of
+1,600 frames with zero corrupt frames played and zero intact frames
+concealed. One additional rung 0 stress over at 23.75% PER concealed
+one intact frame. Across all sampled settings, zero corrupt frames
+played. [Per-over CSV](docs/adr_newer_shield_gate.csv)
+
+| Rung | Target PER | LDA | Observed PER | Frames played / sent |
+|---:|---:|---:|---:|---:|
+| 0 | 1% | 9.6 dB | 1.25% | 195 / 200 |
+| 0 | 10% | 10.6 dB | 6.50% | 175 / 200 |
+| 1 | 1% | 12.9 dB | 2.00% | 294 / 300 |
+| 1 | 10% | 13.2 dB | 7.67% | 277 / 300 |
+| 2 | 1% | 15.4 dB | 1.00% | 297 / 300 |
+| 2 | 10% | 16.3 dB | 13.00% | 261 / 300 |
+
+**Host regression.** The policy unit test, all 15 adaptive scenarios,
+all 31 manual ADR cases and all nine fixed Opus rates passed. The
+adaptive cases use the new boundary SNR values and a fade deep
+enough to drop rung 1 data while still reaching rendezvous.
+
+**Sections 9.3 and 9.5 cabled recheck.** The scout bracketed the 1/2
+transition at 8–9 dB LDA A → B and 9–10 dB B → A. It bracketed 2/3
+at 11–12 dB in both directions. The settled holds used ten overs per
+direction per setting. They had zero rung changes at each fixed
+setting and played all 1,979 frames. At 0 dB, all ten settled overs
+per direction used rung 1 and played all 700 frames. Pinned rung 0
+played all 46 frames across the two directions while each peer
+requested rung 1. [Per-over CSV](docs/adr_newer_shield_overs.csv)
+
+With ADR off, fixed 64K received 50/50 numbered frames A → B and
+49/49 B → A, with zero drops, duplicates, corrupt frames, gaps or
+receive overflows. Both boards returned to idle fixed 64K on boot
+PA row 8 with the LDA at 0 dB. The SMBV stayed off.

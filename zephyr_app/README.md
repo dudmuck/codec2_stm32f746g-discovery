@@ -135,17 +135,17 @@ to step up. Faster requests also require a complete, loss-free over.
 
 | Rung | SF | Codec | Frames per packet | Level at 1 % PER (dBm) | SNR threshold (dB) |
 |-----:|---:|-------|------------------:|-----------------------:|-------------------:|
-| 0 | 5 | Opus 64 kbit/s | ½ (2 packets) | −109.5 | +2.25 |
-| 1 | 6 | Opus 48 kbit/s | 1 | −112.5 | −1.5 |
-| 2 | 7 | Opus 24 kbit/s | 1 | −115.0 | −6 |
-| 3 | 8 | Opus 16 kbit/s | 2 | −119.0 | −9 |
-| 4 | 9 | Opus 12 kbit/s | 4 | −121.2 | −12 |
-| 5 | 10 | Opus 6 kbit/s | 4 | −124.5 | −15.5 |
-| 6 | 11 | Codec2 3200 | 12 | −127.5 | −19 |
-| 7 | 12 | Codec2 1600 | 8 | −130.0 | −21.25 |
+| 0 | 5 | Opus 64 kbit/s | ½ (2 packets) | −109.5 | −1.25 |
+| 1 | 6 | Opus 48 kbit/s | 1 | −112.5 | −4.75 |
+| 2 | 7 | Opus 24 kbit/s | 1 | −115.0 | −7.25 |
+| 3 | 8 | Opus 16 kbit/s | 2 | −119.0 | −10.25 |
+| 4 | 9 | Opus 12 kbit/s | 4 | −121.2 | −12.75 |
+| 5 | 10 | Opus 6 kbit/s | 4 | −124.5 | −15.75 |
+| 6 | 11 | Codec2 3200 | 12 | −127.5 | −18.5 |
+| 7 | 12 | Codec2 1600 | 8 | −130.0 | −21.75 |
 
-The active SNR thresholds use the more cautious of the two cabled
-receiver measurements (Section 9.4). The level column shows the
+The active SNR thresholds come from the full-length cabled sweep on
+the newer LR2021 shield design (Section 9.7). The level column shows the
 historical Phase 3 Board B results, calculated from −101 dBm at
 0 dB LDA. See [ADR_PLAN.md](ADR_PLAN.md) for both sets of measurements.
 

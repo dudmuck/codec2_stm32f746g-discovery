@@ -1,0 +1,16 @@
+stage,target_per_pct,rung,lda_db,tx,rx_end,frames_sent,frames_played,frames_concealed,snr_gated,wrong_played,intact_concealed,payload_packets,payload_crc_fail,failed_packet_played,payload_losses,per_pct,median_snr_db,median_signal_dbm,rx_shield,rx
+reference,,0,0.0,A,flag,33,33,0,0,0,0,66,0,0,0,0.0,5.5,-101.0,newer,B
+reference,,0,0.0,B,flag,33,33,0,0,0,0,66,0,0,0,0.0,6.0,-99.0,newer,A
+cell,1,0,9.6,B,flag,200,195,5,0,0,0,400,4,0,5,1.25,-1.75,-109.0,newer,A
+cell,10,0,10.4,B,timeout,200,188,12,0,0,0,400,11,0,12,3.0,-2.25,-110.0,newer,A
+cell,10,0,10.8,B,timeout,200,119,81,0,0,1,400,95,0,95,23.75,-2.75,-110.0,newer,A
+cell,10,0,10.4,B,flag,200,186,14,0,0,0,400,16,0,16,4.0,-2.0,-110.0,newer,A
+cell,10,0,10.8,B,flag,200,113,87,0,0,0,400,92,0,100,25.0,-2.75,-110.0,newer,A
+cell,1,1,12.9,B,flag,300,294,6,0,0,0,300,5,0,6,2.0,-4.75,-112.0,newer,A
+cell,10,1,13.6,B,flag,300,233,67,0,0,0,300,65,0,67,22.33,-5.75,-113.0,newer,A
+cell,10,1,13.2,B,flag,300,277,23,0,0,0,300,23,0,23,7.67,-5.25,-112.0,newer,A
+cell,1,2,15.4,B,flag,300,297,3,0,0,0,300,2,0,3,1.0,-7.5,-115.0,newer,A
+cell,10,2,16.3,B,flag,300,261,39,0,0,0,300,37,0,39,13.0,-8.25,-116.0,newer,A
+reference,,0,0.0,A,flag,33,33,0,0,0,0,66,0,0,0,0.0,5.75,-101.0,newer,B
+reference,,0,0.0,B,flag,33,33,0,0,0,0,66,0,0,0,0.0,6.0,-99.0,newer,A
+cell,10,0,10.6,B,flag,200,175,25,0,0,0,400,24,0,26,6.5,-2.25,-110.0,newer,A

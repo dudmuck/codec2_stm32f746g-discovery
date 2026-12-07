@@ -31,8 +31,8 @@ const struct adr_rung *adr_rung_from_id(uint8_t id)
 
 int adr_required_snr(unsigned rung_id)
 {
-	/* Conservative near-1% PER SNR for the two cabled receivers (plan §9.4). */
-	static const int8_t limits[ADR_RUNG_COUNT] = { 9, -6, -24, -36, -48, -62, -76, -85 };
+	/* Near-1% PER SNR on the newer LR2021 shield design (plan §9.7). */
+	static const int8_t limits[ADR_RUNG_COUNT] = { -5, -19, -29, -41, -51, -63, -74, -87 };
 
 	return limits[rung_id];
 }

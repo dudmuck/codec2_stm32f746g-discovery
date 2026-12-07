@@ -98,7 +98,7 @@ def check_touch_commands():
 
 
 def check_fade():
-    snr = [32, 32, -23]
+    snr = [32, 32, -29]
     a, b = run_case("fade", snr, snr, turns=10)
     for node in (a, b):
         assert node.transmitted == [7, 1, 1, 3, 3], (a, b)
@@ -146,9 +146,9 @@ def main():
         "strong": lambda: check_static("strong", 32, 32, 1, 1),
         "pinned rung 0": check_pinned_zero,
         "weak": lambda: check_static("weak", -76, -76, 7, 7),
-        "held fast boundary": lambda: check_fixed_boundary("fixed_fast", 8, 1),
-        "held mid boundary": lambda: check_fixed_boundary("fixed_mid", -24, 3),
-        "held Codec2 boundary": lambda: check_fixed_boundary("fixed_codec", -64, 6),
+        "held fast boundary": lambda: check_fixed_boundary("fixed_fast", -5, 1),
+        "held mid boundary": lambda: check_fixed_boundary("fixed_mid", -27, 3),
+        "held Codec2 boundary": lambda: check_fixed_boundary("fixed_codec", -60, 6),
         "asymmetric": lambda: check_static("asymmetric", -45, 32, 5, 1),
         "ramp": check_ramp,
         "fade": check_fade,
