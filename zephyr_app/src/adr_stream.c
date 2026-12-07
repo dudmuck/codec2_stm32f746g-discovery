@@ -89,11 +89,14 @@ static unsigned pa_row = CONFIG_APP_ADR_BENCH_TX_ROW;
 static const struct {
 	unsigned bw;
 	unsigned sf;
+	unsigned bytes;
 } measure_profiles[] = {
-	{ ADR_BW_KHZ, 0 }, /* SF comes from the selected rung. */
-	{ 1000, 8 },
-	{ 500, 7 },
-	{ 125, 12 }, /* Receive the terminated-port reference at default power. */
+	{ ADR_BW_KHZ, 0, 0 }, /* SF and length come from the selected rung. */
+	{ 1000, 8, 16 },
+	{ 500, 7, 16 },
+	{ 125, 12, 16 }, /* Receive the terminated-port reference at default power. */
+	{ 500, 11, 100 },
+	{ 500, 12, 68 },
 };
 
 struct measure_samples {
@@ -256,7 +259,9 @@ void adr_unpin_rung(void)
 
 static unsigned measure_length(void)
 {
-	return measure_profile ? 16 : adr_packet_bytes(&adr_ladder[selected_rung]);
+	unsigned bytes = measure_profiles[measure_profile].bytes;
+
+	return bytes ? bytes : adr_packet_bytes(&adr_ladder[selected_rung]);
 }
 
 static void configure_measurement(bool receive)
@@ -277,8 +282,13 @@ void adr_cycle_measure_profile(void)
 	if (adr_idle() && !measure_rx && !measure_tx) {
 		measure_profile = (measure_profile + 1) %
 				  (sizeof(measure_profiles) / sizeof(measure_profiles[0]));
-		printf("ADR measure profile %u (0=ladder, 1=SF8/1000, 2=SF7/500, 3=SF12/125)\r\n",
-		       measure_profile);
+		printf("ADR measure profile %u", measure_profile);
+		if (measure_profile) {
+			printf(" (SF%u/%u kHz, %u bytes)\r\n", measure_profiles[measure_profile].sf,
+			       measure_profiles[measure_profile].bw, measure_length());
+		} else {
+			printf(" (selected ladder rung)\r\n");
+		}
 	}
 }
 

@@ -159,7 +159,7 @@ GitHub shows only its source.
 
 | Key | Action |
 |-----|--------|
-| `I` | Select full-length packets on the chosen rung or one of the 16-byte profiles. SF8 / 1000 kHz and SF7 / 500 kHz are tie points. SF12 / 125 kHz is for the weak terminated-port reference. Use the same profile at both ends. |
+| `I` | Cycle packet measurement profiles. Profile 0 uses the selected rung. Profiles 1–3 use 16-byte packets at SF8 / 1000 kHz, SF7 / 500 kHz and SF12 / 125 kHz. Profiles 4 and 5 use 100-byte SF11 / 500 kHz and 68-byte SF12 / 500 kHz packets. |
 | `M` | Toggle receive-only packet scoring. Entering clears the counters. Read `?` before leaving. |
 | `G` | Send 200 measurement packets, or stop an active burst after its current packet. |
 | `J` | Use the same printable `ABC…ZABC…` payload for each packet. For generator replay, calculate loss against the generator's transmitted packet count. |
