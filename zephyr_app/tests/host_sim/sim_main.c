@@ -12,6 +12,7 @@
 #include <zephyr/kernel.h>
 
 #include "app.h"
+#include "adr_format.h"
 #include "ui.h"
 
 int app_main(void);
@@ -142,7 +143,7 @@ static void *script(void *arg)
 		app_post_cmd('A');
 	}
 	if (manual_adr) {
-		app_post_cmd('0' + (is_a ? rate : (rate + 1) % 8));
+		app_post_cmd('0' + (is_a ? rate : (rate + 1) % ADR_RUNG_COUNT));
 	}
 	if (adaptive && is_a && strchr(flags, 'P')) {
 		app_post_cmd('0');
@@ -176,7 +177,7 @@ static void *script(void *arg)
 		at(0.3 + d); ptt(0);
 		at(2 * d + 3.2);
 		if (manual_adr) {
-			app_post_cmd('0' + (rate + 2) % 8);
+			app_post_cmd('0' + (rate + 2) % ADR_RUNG_COUNT);
 		}
 		at(2 * d + 3.3); ptt(1);
 		at(3 * d + 3.3); ptt(0);

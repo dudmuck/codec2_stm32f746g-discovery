@@ -11,6 +11,7 @@
 #include <zephyr/sys/reboot.h>
 
 #include "app.h"
+#include "adr_format.h"
 #include "adr_stream.h"
 #include "audio.h"
 #include "loopback.h"
@@ -73,8 +74,8 @@ static void print_help(void)
 	printf("  c/C: Opus complexity down/up\r\n");
 	printf("  K: thread stack usage\r\n");
 #ifdef CONFIG_APP_ADR
-	printf("  A: ADR on/off   0..7: pin TX rung   U: adaptive TX\r\n");
-	printf("    ADR auto: rungs 1..7   rung 0: pin only\r\n");
+	printf("  A: ADR on/off   0..%u: pin TX rung   U: adaptive TX\r\n", ADR_RUNG_COUNT - 1U);
+	printf("    ADR auto: rungs 1..%u   rung 0: pin only\r\n", ADR_RUNG_COUNT - 1U);
 	printf("  In ADR: V packet trace, M measure RX, G packet burst, I measurement profile\r\n");
 	printf("  J: use repeating ABC... payload for capture and replay\r\n");
 	printf("  P: next bench PA row   p: restore row 0\r\n");
@@ -114,7 +115,7 @@ static void run_command(uint8_t c)
 		return;
 	}
 	if (adr_enabled()) {
-		if (c >= '0' && c <= '7') {
+		if (c >= '0' && c < '0' + ADR_RUNG_COUNT) {
 			adr_select_rung(c - '0');
 			return;
 		}

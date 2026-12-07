@@ -3,7 +3,7 @@
 Zephyr port of `lora_transceiver` (STM32F746G-Discovery + LR2021 shield). The
 FreeRTOS firmware in the rest of this repository is untouched and still builds.
 
-What goes on the air is the same as with the FreeRTOS firmware (917.6 MHz, sync
+In fixed-rate mode the air format matches the FreeRTOS firmware (917.6 MHz, sync
 word 0x12, CR 4/5, 8-symbol preamble, explicit header, no CRC, constant-size
 Opus frames packed into packets), so the two firmwares interoperate, with one
 exception: a transmission now ends with a *short* packet holding the frames that
@@ -62,8 +62,8 @@ DMA capture overruns, empty playback blocks and discarded frames.
 
 Build with `-DCONFIG_APP_CODEC2_700C_LOOPBACK=y` to append two local
 Codec2 700C profiles after 1600. The entries switch the equalizer and
-post-filter off and on together. This option increases the libc heap
-from 64 KiB to 72 KiB for Codec2's extra FFT plans and working memory.
+post-filter off and on together. Builds with ADR or 700C loopback use a
+72 KiB libc heap for Codec2's extra FFT plans and working memory.
 
 The audio hardware uses 48 kHz, 20 ms stereo DMA blocks. The loopback
 and fixed-rate streams assemble codec frames from those blocks.
@@ -107,33 +107,35 @@ The firmware boots in fixed-rate mode. After selecting a rate, tap
 **ADR OFF** on the radio screen or press `A` on the console to enter ADR.
 Tap **ADR ON** or press `A` again to return to the fixed rate. Mode
 changes take effect when the radio is idle. The idle ADR radio listens
-on SF12 / 1000 kHz. Use the blue button or `t` and `r` to transmit.
-A station starts on rung 7 and uses a fresh request from the peer on its
+on SF12 / 500 kHz. Use the blue button or `t` and `r` to transmit.
+A station starts on rung 8 and uses a fresh request from the peer on its
 next transmission. The other board follows the announce and returns to
-rendezvous at the end of the over. Press `0` through `7` to pin your
+rendezvous at the end of the over. Press `0` through `8` to pin your
 transmitted rung, or `U` to return to adaptive selection. `?` prints
-ADR counters. Automatic ADR uses rungs 1 through 7, with Opus 48K as its
+ADR counters. Automatic ADR uses rungs 1 through 8, with Opus 48K as its
 fastest rate. Pin rung 0 to transmit ADR Opus 64K. With ADR off, all nine
 fixed Opus rates remain available. ADR rung 4 uses wideband Opus at 12K.
 The fixed-rate 12K mode uses narrowband.
 
 `?` also shows the proposed request to the peer and the last request heard.
 The display shows these with the selected transmit rung. Rung selection
-can be pinned locally. ADR format v2 adds a CRC-8 byte to each packet carrying
-audio. The receiver checks it before playing the packet's last frame and
+can be pinned locally. Each packet carrying audio includes a CRC-8 byte.
+The receiver checks it before playing the packet's last frame and
 scores a failed check as packet loss. Early frames on packed rungs use the
 preceding SNR reading with a gate 1.25 dB below the measured rung threshold.
 `?` reports failed payload checks and early frames played from those packets.
 `tx_queue_peak` is the peak number of audio bytes queued during the current
 or most recent transmission. It resets at the start of each over.
 `T` enables known test frames and counts corrupt frames played and intact
-frames concealed. Use format v2 firmware on both ADR stations.
+frames concealed. Use format v3 firmware on both ADR stations.
 
 ### Rate ladder
 
-Every rung uses 1000 kHz, CR 4/5 and a 3-byte ADR header, so a rung change
-is only an SF change. Each over starts with an announce on SF12 that names
-the rung. The receiver estimates the 10th percentile of packet SNR over
+Rungs 0 to 7 use 1000 kHz. Rung 8 uses 500 kHz. All audio packets use
+CR 4/5 and a 3-byte ADR header. Each over starts with a two-byte announce
+at SF12 / 500 kHz. Its first byte holds the rung ID and request, followed
+by a CRC-8. The receiver converts readings to
+the 1000 kHz SNR scale and estimates the 10th percentile of packet SNR over
 the over and requests the fastest eligible rung in its next reply. The
 margin above the rung's threshold is 3 dB to stay or slow down and 4 dB
 to step up. Faster requests also require a complete, loss-free over.
@@ -148,11 +150,14 @@ to step up. Faster requests also require a complete, loss-free over.
 | 5 | 10 | Opus 6 kbit/s | 4 | −124.5 | −15.75 |
 | 6 | 11 | Codec2 3200 | 12 | −127.5 | −18.5 |
 | 7 | 12 | Codec2 1600 | 8 | −130.0 | −21.75 |
+| 8 | 12 | Codec2 700C | 16 | — | −24.25 (provisional) |
 
 The active SNR thresholds come from the full-length cabled sweep on
 the newer LR2021 shield design (Section 9.7). The level column shows the
 historical Phase 3 Board B results, calculated from −101 dBm at
-0 dB LDA. See [ADR_PLAN.md](ADR_PLAN.md) for both sets of measurements.
+0 dB LDA. The rung 8 threshold comes from the newer-shield 500 kHz
+measurements in section 9.8, with a 2.75 dB bandwidth correction.
+See [ADR_PLAN.md](ADR_PLAN.md) for both sets of measurements.
 
 [docs/adr_report.html](docs/adr_report.html) is a report on ADR: the ladder
 chart, the codec and packet table, sensitivity and thresholds, the rate

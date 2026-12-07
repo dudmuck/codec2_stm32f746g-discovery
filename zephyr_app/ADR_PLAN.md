@@ -309,7 +309,8 @@ Full stream packets have a three-byte application header and a one-byte
 payload check (4.3). Packet timing comes from `tests/adr/build/ladder`
 built with `-DHDR=4`. The level column gives the historical Phase 3
 Board B estimates from the full-length v1 cabled PER sweep in section 5.
-The active ADR thresholds are in section 9.7.
+The v2 ADR thresholds are in section 9.7. Section 9.8 adds the v3
+500 kHz rung and rendezvous setting.
 
 | rung | SF | codec | codec frame | frames per packet | payload | time on air / audio carried | Board B level at 1% PER (dBm) |
 |---|---|---|---|---|---|---|---|
@@ -342,6 +343,8 @@ Things to respect when building the table:
   rate only.
 
 ### 4.2 An over: announce, then stream
+
+The description below is for ADR v2. Section 9.8 records the v3 trial.
 
 Idle receivers listen on the rendezvous setting, SF12 / 1000 kHz. An over is:
 
@@ -1811,6 +1814,38 @@ neither receiver completed any packet in a 60-packet burst per
 direction. The owner chose a two-byte announce for the 500 kHz trial.
 The owner chose option A in Decision 11 (section 7), adding only rung 8.
 [Bench report](docs/adr_500khz_bench.md)
+
+**Format v3 trial.** Rung 8 uses Codec2 700C with the equalizer and
+post-filter enabled, 16 four-byte frames per full packet and SF12 /
+500 kHz. Rungs 0 to 7 keep their v2 stream settings. The two-byte
+announce uses SF12 / 500 kHz and a CRC-8 seed of `0xb3`. The stream
+header uses seed `0xa3`, with bit 7 of byte 1 reserved. The receiver
+subtracts 2.75 dB from all valid 500 kHz readings before updating the
+gate and policy. The initial rung 8 threshold is −24.25 dB on the
+1000 kHz scale, based on the mean raw 1% PER SNR of −21.50 dB.
+The trace retains the raw SNR and bandwidth. The initial receive
+deadline is at least 1 s and extends to 1.93 s on rung 8.
+
+**Cabled v3 verification.** Both newer shields ran at 917.6 MHz on PA
+row 8 through the marked 20 dB pad and LDA. At 0 dB LDA, the pinned
+sweep played 767 of 767 numbered frames, including 100 of 100 each
+way on rung 8. The transmit queue peaked at 1,440 bytes on rung 0
+and 64 bytes on rung 8, with zero overflow. The adaptive sweep from
+0 to 29 dB and back played 2,427 of 2,427 frames over 62 overs.
+A → B began using rung 8 at 27 dB on the way up, and B → A at
+28 dB. Both returned to rung 7 by 22 dB and to rung 1 at 0 dB.
+The entire sweep had zero concealment and zero encoder overruns.
+Both boards returned to idle fixed 64K on PA row 8 with the LDA at
+0 dB. [Per-over results](docs/adr_rung8_cabled.csv)
+
+The host policy test, 39 manual cases, 16 adaptive scenarios and all
+nine fixed rates passed. The manual cases verify reception after the
+first rung 8 packet is dropped, recovery after malformed and short
+announces, and the normalized first-frame gate on rung 3.
+
+The cabled runs retained the 10 ms guard. The change-of-bandwidth
+logic-analyzer timing and the near-1% gate and threshold rechecks for
+the existing rungs are still open.
 
 A second reader checked this section's figures on
 2026-12-07 against the datasheet PDF, the driver's time-on-air function and

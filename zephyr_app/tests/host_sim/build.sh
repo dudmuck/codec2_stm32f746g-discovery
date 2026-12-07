@@ -19,12 +19,13 @@ if [ ! -f "$B/opus/libopus.a" ]; then
   cmake --build "$B/opus" -j 8 > "$B/opus-build.log" 2>&1
 fi
 
-# Native Codec2 for the manual ADR stream. Keep the same two speech modes.
-if [ ! -f "$B/codec2/src/libcodec2.a" ]; then
+# Native Codec2 for the ADR stream, with the same three speech modes.
+if [ ! -f "$B/codec2/src/libcodec2.a" ] || [ ! -f "$B/codec2/.adr-700c" ]; then
   cmake -S "$R/codec2" -B "$B/codec2" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
-        -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections -DCODEC2_MODE_EN_DEFAULT=0 -DCODEC2_MODE_3200_EN=1 -DCODEC2_MODE_1600_EN=1" \
+        -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections -DCODEC2_MODE_EN_DEFAULT=0 -DCODEC2_MODE_3200_EN=1 -DCODEC2_MODE_1600_EN=1 -DCODEC2_MODE_700C_EN=1" \
         > "$B/codec2-cmake.log" 2>&1
   cmake --build "$B/codec2" --target codec2 -j 8 > "$B/codec2-build.log" 2>&1
+  touch "$B/codec2/.adr-700c"
 fi
 
 CF="-std=gnu11 -O1 -g -pthread -Wall -Wno-unused-function $SAN \

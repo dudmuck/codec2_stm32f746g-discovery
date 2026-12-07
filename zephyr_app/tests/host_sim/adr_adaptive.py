@@ -40,7 +40,7 @@ def run_case(name, snr_a, snr_b, turns=8, flags="", **fault):
         assert tx == [rung for rung, _ in ends], (tag, node, starts, ends)
         rx = re.findall(r"^ADR RX end \w+ rung=(\d+) frames=(\d+)", log, re.M)
         assert stats["bad"] == stats["overflow"] == 0, (tag, node, stats)
-        assert tx and tx[0] == (0 if pinned else 7), (tag, node, starts)
+        assert tx and tx[0] == (0 if pinned else 8), (tag, node, starts)
         requests = [int(request) for _, request, _ in starts]
         result.append(Station(tx, ends, requests, [(int(rung), int(frames)) for rung, frames in rx],
                               stats["concealed"]))
@@ -49,8 +49,8 @@ def run_case(name, snr_a, snr_b, turns=8, flags="", **fault):
 
 def check_static(name, snr_a, snr_b, rung_a, rung_b):
     a, b = run_case(name, [snr_a], [snr_b])
-    assert a.transmitted == [7, rung_a, rung_a, rung_a], (name, a, b)
-    assert b.transmitted == [7, rung_b, rung_b, rung_b], (name, a, b)
+    assert a.transmitted == [8, rung_a, rung_a, rung_a], (name, a, b)
+    assert b.transmitted == [8, rung_b, rung_b, rung_b], (name, a, b)
     assert len(a.received) == len(b.received) == 4, (name, a, b)
     assert all(frames for _, frames in a.received + b.received), (name, a, b)
     assert a.concealed == b.concealed == 0, (name, a, b)
@@ -59,7 +59,7 @@ def check_static(name, snr_a, snr_b, rung_a, rung_b):
 def check_pinned_zero():
     a, b = run_case("pinned_zero", [32], [32], flags="P")
     assert a.transmitted == [0, 0, 0, 0], (a, b)
-    assert b.transmitted == [7, 1, 1, 1], (a, b)
+    assert b.transmitted == [8, 1, 1, 1], (a, b)
     assert b.requests == [1, 1, 1, 1], (a, b)
     assert b.received == a.sent and a.received == b.sent, (a, b)
     assert a.concealed == b.concealed == 0, (a, b)
@@ -67,11 +67,11 @@ def check_pinned_zero():
 
 def check_ramp():
     ramp = [32, 8, 0, -6, -12, -18, -24, -30, -36, -42, -48, -54, -60,
-            -66, -72, -76, -68, -60, -52, -44, -36, -28, -20, -12, -4, 4, 12, 32, 32]
+            -66, -72, -76, -80, -84, -68, -60, -52, -44, -36, -28, -20, -12, -4, 4, 12, 32, 32]
     a, b = run_case("ramp", ramp, ramp, turns=2 * len(ramp))
     for node in (a, b):
         assert node.transmitted[1] == 1 and node.transmitted[-1] == 1, (a, b)
-        assert 6 in node.transmitted and 7 in node.transmitted[2:], (a, b)
+        assert 6 in node.transmitted and 7 in node.transmitted[2:] and 8 in node.transmitted[2:], (a, b)
         assert len(node.received) == len(ramp) and all(frames for _, frames in node.received), (a, b)
 
 
@@ -101,8 +101,8 @@ def check_fade():
     snr = [32, 32, -29]
     a, b = run_case("fade", snr, snr, turns=10)
     for node in (a, b):
-        assert node.transmitted == [7, 1, 1, 3, 3], (a, b)
-        assert [rung for rung, _ in node.received] == [7, 1, 1, 3, 3], (a, b)
+        assert node.transmitted == [8, 1, 1, 3, 3], (a, b)
+        assert [rung for rung, _ in node.received] == [8, 1, 1, 3, 3], (a, b)
         assert node.received[2][1] == 0, (a, b)
         assert all(frames for _, frames in node.received[:2] + node.received[3:]), (a, b)
 
@@ -112,32 +112,32 @@ def check_lost(name, side):
     a, b = run_case(name, [32], [32], turns=10, **fault)
     affected = b if side == "A" else a
     peer = a if side == "A" else b
-    assert affected.transmitted == ([7, 1, 7, 1, 1] if side == "A" else [7, 1, 1, 7, 1]), (a, b)
+    assert affected.transmitted == ([8, 1, 8, 1, 1] if side == "A" else [8, 1, 1, 8, 1]), (a, b)
     assert affected.requests[2 if side == "A" else 3] == 15, (a, b)
-    assert peer.transmitted[3] == 7, (a, b)
+    assert peer.transmitted[3] == 8, (a, b)
     assert len(affected.received) == 4 and all(frames for _, frames in affected.received), (a, b)
     assert all(frames for _, frames in peer.received), (a, b)
 
 
 def check_lost_end():
     a, b = run_case("lost_end", [32], [32], turns=8, SIM_DROP_ADR_A="end")
-    assert a.transmitted == [7, 7, 1, 1], (a, b)
-    assert b.transmitted == [7, 1, 1, 1], (a, b)
+    assert a.transmitted == [8, 8, 1, 1], (a, b)
+    assert b.transmitted == [8, 1, 1, 1], (a, b)
     assert len(a.received) == len(b.received) == 4, (a, b)
     assert all(frames for _, frames in a.received + b.received), (a, b)
 
 
 def check_early_announce():
     a, b = run_case("early_announce", [32], [32], turns=4, flags="E", SIM_DROP_ADR_A="end")
-    assert a.transmitted[:3] == [7, 7, 7], (a, b)
-    assert len(b.received) == len(a.transmitted), (a, b)
-    assert all(frames for _, frames in b.received), (a, b)
+    assert a.transmitted == [8, 8, 1], (a, b)
+    assert b.received[0] == (8, 16), (a, b)
+    assert b.received[1:] == a.sent[1:], (a, b)
 
 
 def check_collision():
     a, b = run_case("collision", [32], [32], flags="C")
     for node in (a, b):
-        assert node.transmitted == [7, 7, 1, 1, 1], (a, b)
+        assert node.transmitted == [8, 8, 1, 1, 1], (a, b)
         assert len(node.received) == 4 and all(frames for _, frames in node.received), (a, b)
 
 
@@ -145,7 +145,8 @@ def main():
     cases = {
         "strong": lambda: check_static("strong", 32, 32, 1, 1),
         "pinned rung 0": check_pinned_zero,
-        "weak": lambda: check_static("weak", -76, -76, 7, 7),
+        "weak": lambda: check_static("weak", -70, -70, 7, 7),
+        "held rung 8": lambda: check_static("held_rung_8", -81, -81, 8, 8),
         "held fast boundary": lambda: check_fixed_boundary("fixed_fast", -5, 1),
         "held mid boundary": lambda: check_fixed_boundary("fixed_mid", -27, 3),
         "held Codec2 boundary": lambda: check_fixed_boundary("fixed_codec", -60, 6),

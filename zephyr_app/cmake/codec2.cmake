@@ -34,7 +34,7 @@ zephyr_library_compile_definitions(
   CODEC2_MODE_1600_EN=1
   CODEC2_MODE_3200_EN=1
 )
-if(CONFIG_APP_CODEC2_700C_LOOPBACK)
+if(CONFIG_APP_ADR OR CONFIG_APP_CODEC2_700C_LOOPBACK)
   zephyr_library_sources(
     ${CODEC2_SRC}/mbest.c
     ${CODEC2_SRC}/newamp1.c

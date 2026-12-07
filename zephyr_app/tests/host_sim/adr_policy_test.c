@@ -16,14 +16,33 @@ int main(void)
 	const uint8_t vector[] = "123456789";
 	const uint8_t v1_announce[] = { 0x7f, 0x80, 0xe5 };
 	const uint8_t v2_announce[] = { 0x7f, 0x80, 0xda };
+	uint8_t announce[ADR_ANNOUNCE_BYTES];
+	uint8_t stream[ADR_HEADER_BYTES];
+	struct adr_header out = { .rung_id = 8, .request = 7 };
 	struct adr_header header;
 
 	assert(adr_payload_crc(vector, sizeof(vector) - 1) == 0xf4);
 	assert(!adr_header_decode(&header, v1_announce));
-	assert(adr_header_decode(&header, v2_announce) && header.announce);
+	assert(!adr_header_decode(&header, v2_announce));
+	adr_announce_encode(announce, &out);
+	assert(announce[0] == 0x87 && announce[1] == 0x8c);
+	assert(adr_announce_decode(&header, announce));
+	assert(header.announce && header.rung_id == 8 && header.request == 7);
+	announce[1] ^= 1;
+	assert(!adr_announce_decode(&header, announce));
+	out.rung_id = 9;
+	adr_announce_encode(announce, &out);
+	assert(!adr_announce_decode(&header, announce));
+	out = (struct adr_header){ .rung_id = 8, .request = 7, .seq = 5, .end = true };
+	adr_header_encode(stream, &out);
+	assert(stream[0] == 0x87 && stream[1] == 0x45 && stream[2] == 0x26);
+	assert(adr_header_decode(&header, stream));
+	assert(!header.announce && header.rung_id == 8 && header.seq == 5 && header.end);
+	assert(adr_packet_bytes(&adr_ladder[8]) == 68);
 
 	for (unsigned rung = 0; rung < ADR_RUNG_COUNT; rung++) {
 		assert(adr_gate_snr(rung) == adr_required_snr(rung) - 5);
+		assert(adr_ladder[rung].bw_khz == (rung == 8 ? 500 : 1000));
 	}
 
 	assert(adr_policy_tx_rung(3, 0, true, 1) == 3);

@@ -34,20 +34,21 @@ def validate(rung, fault, release_ms):
     subprocess.run(["./run.sh", str(rung), "2", "AT", tag], cwd=HERE, env=env, check=True)
     a, a_overs, a_rungs = read_node(tag, "a")
     b, b_overs, b_rungs = read_node(tag, "b")
-    reply = (rung + 1) % 8
-    next_rung = (rung + 2) % 8
+    reply = (rung + 1) % 9
+    next_rung = (rung + 2) % 9
+    missed_announce = fault in {"announce", "announce_crc", "announce_short"}
     assert [index for index, _ in a_overs] == [rung, next_rung], (tag, a_overs)
     assert [index for index, _ in b_overs] == [reply], (tag, b_overs)
     assert a_rungs == [reply] and a["announce"] == a["end"] == 1, (tag, a)
     assert a["rx"] == b["tx"] and a["concealed"] == a["headers"] == a["timeout"] == 0, (tag, a)
 
-    assert b_rungs == ([next_rung] if fault == "announce" else [rung, next_rung]), (tag, b_rungs)
+    assert b_rungs == ([next_rung] if missed_announce else [rung, next_rung]), (tag, b_rungs)
     assert b["announce"] == len(b_rungs), (tag, b)
     assert b["end"] == len(b_rungs) - (fault == "end"), (tag, b)
     assert b["timeout"] == (fault == "end"), (tag, b)
     assert b["headers"] == (fault == "header"), (tag, b)
 
-    if fault == "announce":
+    if missed_announce:
         assert b["rx"] == a_overs[-1][1] and b["concealed"] == 0, (tag, b)
     elif fault == "end":
         assert a_overs[-1][1] <= b["rx"] <= a["tx"] and b["concealed"] == 0, (tag, b)
@@ -62,31 +63,33 @@ def validate(rung, fault, release_ms):
         if fault == "payload" and rung == 3:
             log = (BUILD / "out" / f"{tag}.b.log").read_text()
             assert re.search(r"^ADR RX end flag rung=3 frames=\d+ request=4\b", log, re.M), (tag, b)
-    elif fault == "gate_below":
+    elif fault in {"gate_below", "announce_gate_below"}:
         gated = int(rung == 3)
         assert b["concealed"] == b["gated"] == b["good_concealed"] == gated, (tag, b)
         assert b["wrong_played"] == 0 and b["rx"] + gated == a["tx"], (tag, b)
     else:
-        missing = (1 if rung == 0 else 2) if fault in {"header", "stream"} else 0
+        missing = {0: 1, 3: 2, 8: 16}[rung] if fault in {"header", "stream"} else 0
         assert b["concealed"] == missing and b["rx"] + missing == a["tx"], (tag, a, b)
     assert a["bad"] == a["overflow"] == b["overflow"] == 0, (tag, a, b)
     assert b["bad"] == (fault in {"fade", "payload", "payload_right"}), (tag, b)
     assert b["payload_crc_fail"] == (fault in {"fade", "payload", "payload_right", "check_byte", "check_end"}), (tag, b)
     assert a["payload_crc_fail"] == 0, (tag, a)
-    assert (a["request_from_peer"] == 15) == (fault == "announce"), (tag, a)
+    assert (a["request_from_peer"] == 15) == missed_announce, (tag, a)
     assert b["request_from_peer"] != 15, (tag, b)
     print(f"PASS {tag}", flush=True)
 
 
 def main():
-    cases = [(rung, None, 0) for rung in range(8)]
+    cases = [(rung, None, 0) for rung in range(9)]
     cases += [(rung, fault, 0) for rung in (0, 3) for fault in ("stream", "header")]
     cases += [(rung, "fade", 0) for rung in (0, 3)]
     cases += [(rung, fault, 0) for rung in (0, 3) for fault in ("gate_at", "gate_below")]
     cases += [(rung, "payload", 0) for rung in (0, 1, 2, 3)]
     cases += [(0, "payload_right", 0), (0, "check_byte", 0), (3, "check_end", -40)]
     cases += [(3, "announce", 0), (3, "end", 0)]
-    cases += [(rung, None, offset) for rung in (0, 7) for offset in (-67, 73)]
+    cases += [(3, fault, 0) for fault in ("announce_gate_at", "announce_gate_below")]
+    cases += [(8, fault, 0) for fault in ("stream", "announce_crc", "announce_short")]
+    cases += [(rung, None, offset) for rung in (0, 7, 8) for offset in (-67, 73)]
     with ThreadPoolExecutor(max_workers=6) as executor:
         jobs = [executor.submit(validate, *case) for case in cases]
         for job in jobs:

@@ -91,7 +91,7 @@ static const struct {
 	unsigned sf;
 	unsigned bytes;
 } measure_profiles[] = {
-	{ ADR_BW_KHZ, 0, 0 }, /* SF and length come from the selected rung. */
+	{ 0, 0, 0 }, /* Bandwidth, SF and length come from the selected rung. */
 	{ 1000, 8, 16 },
 	{ 500, 7, 16 },
 	{ 125, 12, 16 }, /* Receive the terminated-port reference at default power. */
@@ -183,14 +183,9 @@ static void configure_modem(unsigned bw, unsigned sf, unsigned threshold, bool r
 	radio_unlock();
 }
 
-static void configure_radio(unsigned sf, unsigned threshold, bool receive)
-{
-	configure_modem(ADR_BW_KHZ, sf, threshold, receive);
-}
-
 static void configure_rendezvous(bool receive)
 {
-	configure_radio(ADR_RENDEZVOUS_SF, ADR_HEADER_BYTES, receive);
+	configure_modem(ADR_RENDEZVOUS_BW_KHZ, ADR_RENDEZVOUS_SF, ADR_ANNOUNCE_BYTES, receive);
 }
 
 static void enter_listen(void)
@@ -271,6 +266,7 @@ static void configure_measurement(bool receive)
 
 	if (sf == 0) {
 		sf = adr_ladder[selected_rung].sf;
+		bw = adr_ladder[selected_rung].bw_khz;
 	}
 
 	configure_modem(bw, sf, measure_length(), receive);
@@ -486,12 +482,18 @@ static bool send_packet(bool announce, bool end, unsigned bytes)
 		.rung_id = tx_rung->id,
 		.request = tx_request,
 		.seq = announce ? 0 : tx_seq,
-		.announce = announce,
 		.end = end,
 	};
 
-	adr_header_encode(LR20xx_tx_buf, &header);
-	unsigned length = ADR_HEADER_BYTES;
+	unsigned length;
+
+	if (announce) {
+		adr_announce_encode(LR20xx_tx_buf, &header);
+		length = ADR_ANNOUNCE_BYTES;
+	} else {
+		adr_header_encode(LR20xx_tx_buf, &header);
+		length = ADR_HEADER_BYTES;
+	}
 
 	if (bytes != 0) {
 		memcpy(&LR20xx_tx_buf[ADR_HEADER_BYTES], tx_queue, bytes);
@@ -569,7 +571,7 @@ static void service_tx(void)
 
 	switch (state) {
 	case ADR_TX_ANNOUNCE:
-		configure_radio(tx_rung->sf, ADR_HEADER_BYTES, false);
+		configure_modem(tx_rung->bw_khz, tx_rung->sf, ADR_HEADER_BYTES, false);
 		state = ADR_TX_GUARD;
 		break;
 	case ADR_TX_GUARD:
@@ -701,23 +703,30 @@ static bool below_limit(struct radio_rx_metrics metrics)
 	return metrics.valid && metrics.snr_quarter_db < adr_gate_snr(rx_rung->id);
 }
 
-static void trace_packet(int rung, int seq, struct radio_rx_metrics metrics)
+static void trace_packet(int rung, int seq, struct radio_rx_metrics metrics,
+			 unsigned bw_khz, int raw_snr)
 {
 	if (trace_packets) {
-		printf("ADR packet rung=%d seq=%d valid=%u snr_qdb=%d signal_half_dbm=%d\r\n",
+		printf("ADR packet rung=%d seq=%d valid=%u snr_qdb=%d signal_half_dbm=%d raw_snr_qdb=%d bw_khz=%u\r\n",
 		       rung, seq, metrics.valid, metrics.snr_quarter_db,
-		       metrics.rssi_signal_half_dbm);
+		       metrics.rssi_signal_half_dbm, raw_snr, bw_khz);
 	}
 }
 
 static void record_packet(struct radio_rx_metrics metrics, int seq, bool payload)
 {
+	unsigned bw = seq == -1 ? ADR_RENDEZVOUS_BW_KHZ : rx_rung->bw_khz;
+	int raw_snr = metrics.snr_quarter_db;
+
 	rx_quality.packets += payload;
 	if (metrics.valid) {
+		if (bw == 500) {
+			metrics.snr_quarter_db = MAX(INT8_MIN, raw_snr - ADR_500_KHZ_SNR_OFFSET_QDB);
+		}
 		adr_policy_record_snr(&rx_quality, metrics.snr_quarter_db);
 		rx_previous = metrics;
 	}
-	trace_packet(rx_rung->id, seq, metrics);
+	trace_packet(rx_rung->id, seq, metrics, bw, raw_snr);
 }
 
 static void read_peer_request(const struct adr_header *header)
@@ -874,6 +883,14 @@ static void report_receive_end(bool flag, unsigned rung, unsigned frames)
 	       rung, frames, request_to_peer);
 }
 
+static unsigned receive_timeout_ms(const struct adr_rung *rung)
+{
+	unsigned packet_ms = rung->frame_ms *
+		(rung->frames_per_packet ? rung->frames_per_packet : 1);
+
+	return 3 * packet_ms + ADR_GUARD_MS;
+}
+
 static void receive_announce(void)
 {
 	struct adr_header header;
@@ -883,8 +900,8 @@ static void receive_announce(void)
 
 	radio_lock();
 	length = radio_rx_done_peek_metrics(&metrics);
-	if (length == ADR_HEADER_BYTES && rx_fifo_read_idx >= ADR_HEADER_BYTES) {
-		valid = adr_header_decode(&header, LR20xx_rx_buf) && header.announce;
+	if (length == ADR_ANNOUNCE_BYTES && rx_fifo_read_idx >= ADR_ANNOUNCE_BYTES) {
+		valid = adr_announce_decode(&header, LR20xx_rx_buf);
 	}
 	radio_unlock();
 	if (length < 0) {
@@ -893,7 +910,7 @@ static void receive_announce(void)
 	const struct adr_rung *rung = valid ? adr_rung_from_id(header.rung_id) : NULL;
 
 	if (rung == NULL) {
-		trace_packet(-1, -2, metrics);
+		trace_packet(-1, -2, metrics, ADR_RENDEZVOUS_BW_KHZ, metrics.snr_quarter_db);
 		remove_packet(length);
 		return;
 	}
@@ -910,7 +927,7 @@ static void receive_announce(void)
 		adr_codec_close(&voice);
 	}
 	/* Re-arm before allocating the receive codec or printing to the console. */
-	configure_radio(rung->sf, threshold, true);
+	configure_modem(rung->bw_khz, rung->sf, threshold, true);
 	if (interrupted) {
 		report_receive_end(false, old_rung, old_frames);
 	}
@@ -933,7 +950,7 @@ static void receive_announce(void)
 	rx_have_left = false;
 	rx_conceal = 0;
 	rx_last_available = 0;
-	rx_deadline = app_ticks() + 1000;
+	rx_deadline = app_ticks() + MAX(1000U, receive_timeout_ms(rung));
 	state = ADR_RECEIVE;
 	stats.announces++;
 	printf("ADR RX announce rung=%u\r\n", rung->id);
@@ -941,10 +958,7 @@ static void receive_announce(void)
 
 static void arm_receive_timeout(void)
 {
-	unsigned packet_ms = rx_rung->frame_ms *
-		(rx_rung->frames_per_packet ? rx_rung->frames_per_packet : 1);
-
-	rx_deadline = app_ticks() + 3 * packet_ms + ADR_GUARD_MS;
+	rx_deadline = app_ticks() + receive_timeout_ms(rx_rung);
 }
 
 static void end_receive(bool flag)
@@ -959,7 +973,7 @@ static bool accept_header(void)
 {
 	unsigned gap;
 
-	if (rx_header.announce || rx_header.rung_id != rx_rung->id) {
+	if (rx_header.rung_id != rx_rung->id) {
 		end_receive(false);
 		return false;
 	}
@@ -1037,6 +1051,12 @@ static bool service_packet(void)
 
 	radio_lock();
 	length = radio_rx_done_peek_metrics(&metrics);
+	if (length == ADR_ANNOUNCE_BYTES && rx_rung->bw_khz == ADR_RENDEZVOUS_BW_KHZ &&
+	    rx_rung->sf == ADR_RENDEZVOUS_SF) {
+		radio_unlock();
+		receive_announce();
+		return state == ADR_RECEIVE;
+	}
 	available = rx_fifo_read_idx;
 	if (length >= 0 && available > (unsigned)length) {
 		available = length;
@@ -1056,17 +1076,6 @@ static bool service_packet(void)
 	if (available != rx_last_available) {
 		rx_last_available = available;
 		arm_receive_timeout();
-	}
-	if (rx_header_seen && rx_header_valid && rx_header.announce) {
-		if (length < 0) {
-			return false;
-		}
-		if (length == ADR_HEADER_BYTES && adr_rung_from_id(rx_header.rung_id) != NULL) {
-			receive_announce();
-			return state == ADR_RECEIVE;
-		}
-		end_receive(false);
-		return false;
 	}
 	if (newly_seen && rx_header_valid) {
 		if (!accept_header()) {

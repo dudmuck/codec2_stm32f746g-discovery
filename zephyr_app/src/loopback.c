@@ -12,18 +12,6 @@
 #define START_BLOCKS 4
 #define TRANSITION_SAMPLES (AUDIO_RATE_HZ / 200)
 
-#ifdef CONFIG_APP_CODEC2_700C_LOOPBACK
-BUILD_ASSERT(CONFIG_COMMON_LIBC_MALLOC_ARENA_SIZE >= 73728,
-	     "Codec2 700C loopback requires at least a 72 KiB libc heap");
-
-static const struct adr_rung codec2_700c = {
-	.name = "Codec2 700C",
-	.frame_ms = 40,
-	.frame_bytes = 4,
-	.codec2_mode = CODEC2_MODE_700C,
-};
-#endif
-
 static const struct {
 	const struct adr_rung *profile;
 	const char *name;
@@ -40,8 +28,8 @@ static const struct {
 	{ &adr_ladder[4], "Opus 12K wideband", OPUS_BANDWIDTH_WIDEBAND, 3 },
 	{ &adr_ladder[5] }, { &adr_ladder[6] }, { &adr_ladder[7] },
 #ifdef CONFIG_APP_CODEC2_700C_LOOPBACK
-	{ &codec2_700c, "Codec2 700C EQ/post-filter off" },
-	{ .profile = &codec2_700c, .name = "Codec2 700C EQ/post-filter on",
+	{ &adr_ladder[8], "Codec2 700C EQ/post-filter off" },
+	{ .profile = &adr_ladder[8], .name = "Codec2 700C EQ/post-filter on",
 	  .codec2_processing = true },
 #endif
 };

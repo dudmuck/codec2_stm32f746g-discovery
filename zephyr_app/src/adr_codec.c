@@ -7,6 +7,11 @@
 #include "codec2_fdmdv.h"
 #include "opus_wrapper.h"
 
+#if defined(__ZEPHYR__) && (defined(CONFIG_APP_ADR) || defined(CONFIG_APP_CODEC2_700C_LOOPBACK))
+_Static_assert(CONFIG_COMMON_LIBC_MALLOC_ARENA_SIZE >= 73728,
+	       "Codec2 700C requires at least a 72 KiB libc heap");
+#endif
+
 _Static_assert(ADR_INPUT_HISTORY == FDMDV_OS_TAPS_48K, "Codec2 input history");
 _Static_assert(ADR_CODEC2_HISTORY == FDMDV_OS_TAPS_48_8K, "Codec2 output history");
 
@@ -32,6 +37,12 @@ bool adr_codec_open(struct adr_codec *codec, struct OPUS_WRAPPER *opus,
 		if (codec->codec2 == NULL) {
 			return false;
 		}
+#if defined(CONFIG_APP_ADR) || defined(CONFIG_APP_CODEC2_700C_LOOPBACK)
+		if (rung->codec2_mode == CODEC2_MODE_700C) {
+			codec2_700c_eq(codec->codec2, true);
+			codec2_700c_post_filter(codec->codec2, true);
+		}
+#endif
 		memset(codec->narrow, 0, sizeof(codec->narrow));
 	}
 	codec->rung = rung;
