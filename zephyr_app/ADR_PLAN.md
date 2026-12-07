@@ -8,6 +8,9 @@ State on 2026-12-06: phases 0 to 4 are complete and their results are recorded
 in section 5. Sections 9.1 to 9.6 record the follow-up work, including
 Decision 10 and its bench verification.
 
+Open on 2026-12-07: section 9.8, a rung below Codec2 1600 and 500 kHz for the
+slow rungs. It awaits decision 11.
+
 Terms used throughout:
 
 - **over**: one push-to-talk transmission, from key-up to release.
@@ -1174,6 +1177,15 @@ Logic analyzer: DreamSourceLab U3Pro through
     The owner's condition: with ADR off, every Opus rate stays available for
     manual operation, that is the nine fixed rates from 6K to 96K (point 3 of
     section 1).
+11. **500 kHz for the slow rungs** (9.8), raised by the owner on
+    2026-12-07. This reopens the Codec2 700C part of decision 10.
+    **Announce format decided:** the owner chose two bytes for the
+    500 kHz trial, with a rung ID and request byte followed by a CRC-8.
+    At SF12 / 500 kHz this takes 166 ms on air, compared with the current
+    104 ms at SF12 / 1000 kHz. **Ladder choice decided:** the owner chose
+    option A. Add rung 8 only, using Codec2 700C at SF12 / 500 kHz.
+    Rungs 0 to 7 stay at 1000 kHz, including Codec2 1600 at SF12 on
+    rung 7. Item 1 of section 9.8 records the bench results.
 
 ## 8. Pre-Phase-0 risk register (historical)
 
@@ -1787,3 +1799,246 @@ With ADR off, fixed 64K received 50/50 numbered frames A → B and
 49/49 B → A, with zero drops, duplicates, corrupt frames, gaps or
 receive overflows. Both boards returned to idle fixed 64K on boot
 PA row 8 with the LDA at 0 dB. The SMBV stayed off.
+
+### 9.8 500 kHz for the slow rungs, and a rung below Codec2 1600
+
+Raised by the owner on 2026-12-07. It reopens the Codec2 700C part of
+decision 10. Item 1 is complete. SF12 / 500 kHz gained 2.45 dB A → B
+and 3.46 dB B → A against rung 7 at 1% PER. SF11 / 500 kHz measured
+−0.35 and +0.71 dB in the same directions. The paired SF12 SNR offset
+ranged from +2.25 to +3.50 dB at 500 kHz. At 120 dB LDA and PA row 8,
+neither receiver completed any packet in a 60-packet burst per
+direction. The owner chose a two-byte announce for the 500 kHz trial.
+The owner chose option A in Decision 11 (section 7), adding only rung 8.
+[Bench report](docs/adr_500khz_bench.md)
+
+A second reader checked this section's figures on
+2026-12-07 against the datasheet PDF, the driver's time-on-air function and
+the firmware, and added the points marked "review" below.
+
+**What the datasheet shows.** LR20xx datasheet rev. 2.2, Table 3-17: LoRa
+sub-GHz, 64-byte payload, CR 4/5, 1 % packet error, RX boost 7, which is the
+gain setting this firmware uses (`radio_lr20xx.c`). Typical level in dBm:
+
+| SF | 1000 kHz | 500 kHz | 400 kHz | 250 kHz |
+|---:|---:|---:|---:|---:|
+| 9 | −123 | −127.5 | −128.5 | −130 |
+| 10 | −126 | −130 | −130.5 | −133 |
+| 11 | −129 | −133 | −134 | −135.5 |
+| 12 | −131 | −135.5 | −136.5 | −138.5 |
+
+- At the same SF, 500 kHz is 4 to 4.5 dB more sensitive than 1000 kHz (3.5 dB
+  at SF5 and SF6). Half the bandwidth accounts for 3 dB. The rest means that
+  1000 kHz gives away about 1 dB.
+- At about the same bit rate, SF n at 500 kHz against SF n+1 at 1000 kHz, the
+  datasheet gives 500 kHz 1.5 dB at SF9, 1 dB at SF10 and 2 dB at SF11, for 8
+  to 10 % fewer bits.
+
+**Earlier measurements.** Only the pair SF7 / 500 kHz against SF8 /
+1000 kHz, where the datasheet says 2 dB (−122 against −120 dBm): 0.1 to
+0.2 dB on the two Discovery boards (section 5, 16-byte packets, before the
+shield change) and 1.1 dB on the Raspberry Pi rig (3.3). At the same SF the
+Pi rig measured 4.0 dB (SF7) and 3.9 dB (SF8) between the two bandwidths,
+close to the datasheet. SF9 to SF12 at 500 kHz have not been measured on
+these boards. Until they are, expect between 0 and 2 dB from moving an
+existing rung to 500 kHz.
+
+Review: the same shortfall applies to rung 8. On these boards the tie points
+came out 2 dB less in favour of 500 kHz than the datasheet. Carried over to
+SF12, rung 8 would be about 2.5 dB ahead of rung 7, not 4.5 dB. Expect 2.5
+to 4.5 dB until item 1 has measured it.
+
+**What fits.** Driver time-on-air function, 4 bytes of header and check per
+packet, 10 ms to spare, computed on 2026-12-07 with a variant of `ladder.c`
+that adds 812 and 406 kHz and allows packets longer than 640 ms. "Gain" is
+the datasheet level against rung 7 today.
+
+| setting | gain | codec | packet | on air / audio |
+|---|---:|---|---:|---:|
+| SF12 / 1000 kHz (rung 7 today) | 0 | Codec2 1600 | 68 B | 309 / 320 ms |
+| SF11 / 500 kHz | 2 dB | Codec2 1600 | 100 B | 452 / 480 ms |
+| SF11 / 500 kHz | 2 dB | Codec2 1300 | 56 B | 288 / 320 ms |
+| SF11 / 500 kHz | 2 dB | Codec2 1200 | 40 B | 227 / 240 ms |
+| SF12 / 500 kHz | 4.5 dB | Codec2 700C, 16 frames of 4 B | 68 B | 617 / 640 ms |
+| SF12 / 500 kHz | 4.5 dB | Codec2 700C, 14 frames packed in pairs of 7 B | 53 B | 535 / 560 ms |
+| SF12 / 406 kHz, SF12 / 250 kHz | 5.5 and 7.5 dB | nothing fits | | |
+
+- Exactly one rung can be added below rung 7: Codec2 700C at SF12 / 500 kHz.
+  It is the only Codec2 mode that fits there.
+- The rates between 1600 and 700 (1400, 1300, 1200) reach no more sensitive
+  setting than 1600 does. At SF11 / 500 kHz they only shorten the packet.
+- Below 500 kHz: SF11 / 250 kHz carries 700C at the same datasheet level as
+  SF12 / 500 kHz with a longer packet (781 / 800 ms), and nothing fits at
+  SF12. Decision 1 also left those bandwidths out for the band rules.
+- Rungs 5 and 6 at 500 kHz would be Opus 6K at SF9 (214 B, 267 / 280 ms;
+  today 149 / 160 ms) and Codec2 3200 at SF10 (140 B, 329 / 340 ms; today
+  226 / 240 ms).
+
+**What a 500 kHz rung costs:**
+
+1. The rendezvous setting. The announce must reach as far as the slowest
+   rung. With the selected two-byte announce, SF12 / 500 kHz takes
+   166 ms on air at the start of every over, up from 104 ms today.
+2. The SNR scale. A reading taken at 500 kHz is about 3 dB higher than one
+   at 1000 kHz for the same signal. Readings must be put on one scale before
+   they are compared with the threshold of a rung at the other bandwidth.
+   Measure the offset; do not assume 3 dB. Review: convert where the reading
+   is recorded (`record_packet()`), not only in the policy. The announce's
+   reading is also the one that gates the early frames of the first packet
+   (`rx_previous`, used by `below_limit()` in `service_packet()`), so an
+   unconverted 500 kHz announce would loosen that gate by about 3 dB on
+   every 1000 kHz rung.
+3. The guard time. The 10 ms guard was measured for a change of SF alone.
+4. Delay. A rung 8 packet carries 640 ms of audio, twice rung 7.
+5. Codec2 700C is not in the build. `cmake/codec2.cmake` enables 1600 and
+   3200 only; 700C needs `newamp1.c`, its codebooks, heap and CPU time,
+   none of them measured on the board.
+6. Both stations need the new firmware: the rendezvous setting changes, so
+   give the header check a new seed (format version 3). Rung ID 8 fits the
+   4-bit field.
+7. Review: the receiver gives up too soon on rung 8. After an announce it
+   allows a fixed 1,000 ms for the first stream bytes (`rx_deadline` in
+   `receive_announce()`); the deadline follows the rung only once bytes have
+   arrived (`arm_receive_timeout()`). On rung 8 the first packet's bytes
+   arrive about 710 ms after the announce. If that packet is lost, the next
+   arrives at about 1,350 ms and the receiver has already returned to
+   listening, so the whole over is lost. Rung 7 survives a lost first packet
+   today, with arrivals at about 380 and 700 ms.
+8. Review: pinned rung 0 queues more at the start. The stream cannot begin
+   until the announce and the guard are over, 217 ms with a 3-byte announce.
+   By then Opus 64K has filled up to about 1,700 of the 2,048 bytes of
+   `tx_queue`. It fits, with little to spare.
+
+**A shorter announce.** The announce is the 3-byte header of 4.3: rung ID
+and request to the peer in byte 0, the announce flag in byte 1 (its sequence
+number is always 0) and the CRC-8 in byte 2. On air it is 12.25 symbols of
+preamble, the 8-symbol block every LoRa packet starts with, and one more
+block of 5 symbols. At SF12 with an explicit header that first block has
+room for 2 payload bytes, so the third byte alone costs the 5 symbols:
+
+| rendezvous setting | 3 bytes (today) | 2 bytes |
+|---|---:|---:|
+| SF12 / 1000 kHz | 104 ms | 83 ms |
+| SF12 / 500 kHz | 207 ms | 166 ms |
+
+A 2-byte announce holds the rung ID and request in byte 0 and a CRC-8 in
+byte 1. Byte 1 of today's announce carries no information: an announce is
+then told from a stream or end packet by its length, and its check gets its
+own seed. The saving exists because the LoRa CRC is off in ADR; with it on,
+2 bytes would cost the same as 3.
+
+Review: the shorter announce has a weaker check. Today
+`adr_header_decode()` also requires byte 1 of an announce to read
+"announce, not end, sequence 0", which adds 8 known bits to the CRC-8. A
+damaged announce that passes the LoRa header is then accepted about once in
+100,000; with 2 bytes it is about once in 450 (1 in 256 for the CRC, times
+9 valid rung IDs of 16). Each one costs an over on the wrong rung.
+The owner chose the two-byte format for the trial.
+The checks for an announce inside a stream (`accept_header()` and
+`service_packet()`) test the announce flag today and must test the length
+too.
+
+No payload change makes it shorter than that. An
+implicit LoRa header gives the same time on air for up to 5 bytes, but the
+receiver would have to change header mode between the rendezvous setting
+and the rung. A preamble under 8 symbols is against the datasheet's advice
+for SF12 (section 9.2.1 there).
+
+The announce is keyed at the same moment as audio capture starts
+(`begin_tx()`), so it runs while the first packet fills. It delays the
+stream only on rungs whose first packet is ready before the announce and
+the 10 ms guard are over: today rungs 1 and 2 (40 ms of audio per packet)
+and, a little, rung 3 (80 ms). With the rendezvous setting at SF12 /
+500 kHz, rungs 1 to 5 would wait. This is read from the code, not measured.
+
+**Options, for decision 11:**
+
+- **A. Add rung 8 only** (Codec2 700C at SF12 / 500 kHz) and leave rungs 0 to
+  7 at 1000 kHz. Recommended if item 1 measures a gain worth the costs
+  above: 2.5 to 4.5 dB is expected.
+- **B. A, and move rung 7** (and then 6 and 5) to 500 kHz. Only if item 1 of
+  the work shows 1 dB or more on these boards, because each moved rung gets
+  a longer packet.
+- **C. No change.**
+
+Work:
+
+1. Measure first. Add measurement profiles (`I`) for full-length packets at
+   SF11 / 500 kHz (100 B) and SF12 / 500 kHz (68 B). On the cabled bench, in
+   one session and in both directions, find the LDA setting and the median
+   SNR at 1 % packet error for those two and for rung 7, in 200-packet
+   cells as in 9.7. The LDA difference is the gain; it decides option A as
+   well as option B. If option B is wanted, add SF9 / 500 kHz (214 B)
+   against rung 5 and SF10 / 500 kHz (140 B) against rung 6.
+   - Range: the rung 8 cells will lie at about 33 to 37 dB on the LDA, beyond
+     the 0 to 32 dB that phase 3 fixed for the bench. The radiated loss of
+     118 dB (section 5) still leaves about 60 dB over the cabled path.
+     Record the new range.
+   - SNR offset between the bandwidths: measure it at a weak level, not at
+     the strong reference. Readings are compressed near the top (3.3,
+     finding 2; in 9.7 the reading falls about 24.5 dB over 26.6 dB of
+     attenuation from LDA 0 dB), and a 500 kHz reading sits higher still.
+     Alternate SF12 / 1000 kHz and SF12 / 500 kHz at the same LDA setting,
+     at several settings where SF12 / 1000 kHz reads −10 to −20 dB.
+2. Codec2 700C: add it to the build and to the loopback sequence, and
+   measure heap, stack and worst encode plus decode time as in phase 1. The
+   owner listens to it against Codec2 1600 in loopback, with and without
+   Codec2's 700C equaliser and post filter (`codec2_700c_eq()`,
+   `codec2_700c_post_filter()`). Codec2 returns 4 bytes per 28-bit frame, so
+   the 14-frame packet needs its own bit packing; start with 16 frames of
+   4 bytes.
+   Complete. Board A ran both local profiles under the 24 ms budget with
+   a 72 KiB libc heap and the original 40 KiB main stack. The owner
+   preferred 700C with both options enabled over 700C with both disabled.
+   [Loopback results](docs/adr_700c_loopback.md)
+3. Give each rung its bandwidth (a field of `struct adr_rung`; `ADR_BW_KHZ`
+   goes), add rung 8, move the rendezvous setting and shorten the announce
+   to 2 bytes. Put every SNR reading on the 1000 kHz scale in
+   `record_packet()`, store the rung 8 threshold on that scale, and keep the
+   raw reading and its bandwidth in the packet trace for calibration.
+   Calibrate the rung 8 threshold as in 9.7.
+4. Make the deadline after an announce follow the rung's packet length, as
+   `arm_receive_timeout()` does, so that a lost first packet does not end
+   the over on any rung.
+5. Measure the guard time for a change of bandwidth with the logic analyzer,
+   as in phase 2.
+6. Host simulation: the radio model needs the bandwidth of each setting.
+   Add a sweep that reaches rung 8 and returns, and a case that drops the
+   first stream packet of a rung 8 over. Check that malformed and
+   wrong-length announces leave the receiver listening for the next
+   valid announce.
+
+*Exit:* the measured gain of rung 8 over rung 7 is recorded per direction.
+With the attenuator swept from strong to weak and back, the conversation
+reaches rung 8 and returns with audio in every over. No frame is lost at
+the start of an over on any rung with the new rendezvous setting, pinned
+rung 0 included, and `tx_queue_peak` and `overflow` are recorded for it. A
+rung 8 over whose first stream packet is lost plays the rest. The early-frame
+gate on rungs 3 to 7 mutes and passes as in 9.2 at the cells nearest 1 %.
+Rungs 1 to 7 keep their 9.7 thresholds within 0.5 dB. The host ADR tests and
+the nine fixed rates pass.
+
+**Later option, not for now.** If a 166 or 207 ms announce on every over
+proves too long, the side detectors of decision 2 could let an idle
+receiver listen at SF8, SF10 and SF12 on 500 kHz at once; the driver's
+limits allow that combination (3.2). Fast rungs could then announce in 13
+to 52 ms. It is untested on the chip.
+
+### 9.9 Preamble length on rungs 0 and 1
+
+Found on 2026-12-07 while reading the datasheet for 9.8; not tested. The
+datasheet (section 9.2.1) advises a preamble of at least 12 symbols for SF5
+and SF6 and 8 symbols for the other spreading factors. The firmware uses 8
+symbols on every rung and fixed rate (`radio_lr20xx.c`), so rung 0 (SF5),
+rung 1 (SF6) and the fixed 64K and 96K rates are below that advice. Four more
+symbols cost 0.13 ms per packet at SF5 and 0.26 ms at SF6. No measured
+fault is attributed to the short preamble: the rung 0 difference between
+the directions in 9.4 shrank when the shields were exchanged
+(`results/lr2021_shield_swap_sensitivity.md`). It is a cheap check, not a
+known defect.
+
+Work: set 12 symbols on rungs 0 and 1 on both stations and repeat the
+rung 0 and rung 1 cells of 9.7 in both directions. Keep the change if the
+level at 1 % packet error improves. The fixed rates must stay compatible
+with the FreeRTOS firmware (point 3 of section 1), so leave them at 8
+symbols unless the owner decides otherwise.
