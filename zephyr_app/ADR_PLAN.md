@@ -2091,3 +2091,10 @@ rung 0 and rung 1 cells of 9.7 in both directions. Keep the change if the
 level at 1 % packet error improves. The fixed rates must stay compatible
 with the FreeRTOS firmware (point 3 of section 1), so leave them at 8
 symbols unless the owner decides otherwise.
+
+**Bench result.** The paired sweep and repeats used 8,400 numbered
+packets at sensitivity settings. At 1% PER, the 12-symbol preamble
+changed tolerable attenuation by +0.13 dB A → B and −0.02 dB B → A
+on rung 0, and by −0.13 and −0.10 dB on rung 1. The measured changes
+showed no consistent benefit, so the firmware keeps 8 symbols on
+both rungs. [Preamble measurements](docs/adr_fast_rung_preamble.md)
