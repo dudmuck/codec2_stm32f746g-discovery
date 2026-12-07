@@ -41,6 +41,14 @@ config APP_CODEC_LOOPBACK
 	bool "Enable the local Opus and Codec2 loopback"
 	default y
 
+config APP_CODEC2_700C_LOOPBACK
+	bool "Enable Codec2 700C local loopback evaluation"
+	depends on APP_CODEC_LOOPBACK
+
+config COMMON_LIBC_MALLOC_ARENA_SIZE
+	default 73728 if APP_CODEC2_700C_LOOPBACK
+	default 65536
+
 config APP_ADR
 	bool "Enable LoRa adaptive data rate"
 	depends on APP_MODEM_LORA

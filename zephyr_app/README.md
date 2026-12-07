@@ -54,11 +54,16 @@ accepts `TX_DEV` and `RX_DEV` overrides for the ST-Link by-id paths.
 Select any fixed rate to start the audio. With headphones attached, use
 `L` to start local microphone-to-headphone loopback. Press `n` to advance
 at the next frame boundary or `L` again to return to receive. The sequence
-is Opus 64K, 48K, 24K, 16K, 12K, 6K, then Codec2 3200 and 1600. The
-24K, 16K and 12K entries each have a second, wider profile immediately
+is Opus 64K, 48K, 24K, 16K, 12K, 6K, then Codec2 3200 and 1600.
+The 24K, 16K and 12K entries each have a second, wider profile immediately
 after them for a listening comparison.
 The console reports peak encode, decode and combined times, along with
 DMA capture overruns, empty playback blocks and discarded frames.
+
+Build with `-DCONFIG_APP_CODEC2_700C_LOOPBACK=y` to append two local
+Codec2 700C profiles after 1600. The entries switch the equalizer and
+post-filter off and on together. This option increases the libc heap
+from 64 KiB to 72 KiB for Codec2's extra FFT plans and working memory.
 
 The audio hardware uses 48 kHz, 20 ms stereo DMA blocks. The loopback
 and fixed-rate streams assemble codec frames from those blocks.

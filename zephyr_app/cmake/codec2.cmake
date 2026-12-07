@@ -34,6 +34,15 @@ zephyr_library_compile_definitions(
   CODEC2_MODE_1600_EN=1
   CODEC2_MODE_3200_EN=1
 )
+if(CONFIG_APP_CODEC2_700C_LOOPBACK)
+  zephyr_library_sources(
+    ${CODEC2_SRC}/mbest.c
+    ${CODEC2_SRC}/newamp1.c
+    ${CMAKE_CURRENT_LIST_DIR}/codec2_codebooks/newamp1.c
+    ${CMAKE_CURRENT_LIST_DIR}/codec2_codebooks/newamp1_energy.c
+  )
+  zephyr_library_compile_definitions(CODEC2_MODE_700C_EN=1)
+endif()
 # Match the single-precision optimization used by Codec2's STM32 build.
 zephyr_library_compile_options(-O3 -fsingle-precision-constant -Wno-double-promotion -Wno-unused-parameter)
 target_include_directories(app PRIVATE ${CODEC2_SRC} ${CODEC2_HEADERS})

@@ -4,6 +4,7 @@
 #include "adr_codec.h"
 #include "app.h"
 #include "audio_pcm.h"
+#include "codec2.h"
 #include "loopback.h"
 #include "opus.h"
 
@@ -11,20 +12,38 @@
 #define START_BLOCKS 4
 #define TRANSITION_SAMPLES (AUDIO_RATE_HZ / 200)
 
+#ifdef CONFIG_APP_CODEC2_700C_LOOPBACK
+BUILD_ASSERT(CONFIG_COMMON_LIBC_MALLOC_ARENA_SIZE >= 73728,
+	     "Codec2 700C loopback requires at least a 72 KiB libc heap");
+
+static const struct adr_rung codec2_700c = {
+	.name = "Codec2 700C",
+	.frame_ms = 40,
+	.frame_bytes = 4,
+	.codec2_mode = CODEC2_MODE_700C,
+};
+#endif
+
 static const struct {
-	unsigned rung;
+	const struct adr_rung *profile;
 	const char *name;
 	int bandwidth;
 	int complexity;
+	bool codec2_processing;
 } sequence[] = {
-	{ .rung = 0 }, { .rung = 1 },
-	{ 2, "Opus 24K wideband", OPUS_BANDWIDTH_WIDEBAND, 3 },
-	{ 2, "Opus 24K fullband", OPUS_BANDWIDTH_FULLBAND, 3 },
-	{ 3, "Opus 16K wideband", OPUS_BANDWIDTH_WIDEBAND, 3 },
-	{ 3, "Opus 16K super-wideband", OPUS_BANDWIDTH_SUPERWIDEBAND, 3 },
-	{ 4, "Opus 12K narrowband", OPUS_BANDWIDTH_NARROWBAND, 3 },
-	{ 4, "Opus 12K wideband", OPUS_BANDWIDTH_WIDEBAND, 3 },
-	{ .rung = 5 }, { .rung = 6 }, { .rung = 7 },
+	{ &adr_ladder[0] }, { &adr_ladder[1] },
+	{ &adr_ladder[2], "Opus 24K wideband", OPUS_BANDWIDTH_WIDEBAND, 3 },
+	{ &adr_ladder[2], "Opus 24K fullband", OPUS_BANDWIDTH_FULLBAND, 3 },
+	{ &adr_ladder[3], "Opus 16K wideband", OPUS_BANDWIDTH_WIDEBAND, 3 },
+	{ &adr_ladder[3], "Opus 16K super-wideband", OPUS_BANDWIDTH_SUPERWIDEBAND, 3 },
+	{ &adr_ladder[4], "Opus 12K narrowband", OPUS_BANDWIDTH_NARROWBAND, 3 },
+	{ &adr_ladder[4], "Opus 12K wideband", OPUS_BANDWIDTH_WIDEBAND, 3 },
+	{ &adr_ladder[5] }, { &adr_ladder[6] }, { &adr_ladder[7] },
+#ifdef CONFIG_APP_CODEC2_700C_LOOPBACK
+	{ &codec2_700c, "Codec2 700C EQ/post-filter off" },
+	{ .profile = &codec2_700c, .name = "Codec2 700C EQ/post-filter on",
+	  .codec2_processing = true },
+#endif
 };
 
 static struct {
@@ -110,7 +129,7 @@ static void print_stats(void)
 
 static bool select_profile(unsigned step)
 {
-	const struct adr_rung *profile = &adr_ladder[sequence[step].rung];
+	const struct adr_rung *profile = sequence[step].profile;
 
 	if (sequence[step].name != NULL) {
 		state.variant = *profile;
@@ -123,6 +142,12 @@ static bool select_profile(unsigned step)
 		printf("Loopback profile unavailable: %s\r\n", profile->name);
 		return false;
 	}
+#ifdef CONFIG_APP_CODEC2_700C_LOOPBACK
+	if (profile->codec2_mode == CODEC2_MODE_700C) {
+		codec2_700c_eq(state.codec.codec2, sequence[step].codec2_processing);
+		codec2_700c_post_filter(state.codec.codec2, sequence[step].codec2_processing);
+	}
+#endif
 	memset(input, 0, ADR_INPUT_HISTORY * sizeof(int16_t));
 	state.crossfade = state.profile != NULL;
 	state.profile = profile;
