@@ -8,8 +8,9 @@ State on 2026-12-06: phases 0 to 4 are complete and their results are recorded
 in section 5. Sections 9.1 to 9.6 record the follow-up work, including
 Decision 10 and its bench verification.
 
-Open on 2026-12-07: section 9.8, a rung below Codec2 1600 and 500 kHz for the
-slow rungs. It awaits decision 11.
+Decision 11 added Codec2 700C on rung 8 at 500 kHz. Section 9.8 records
+the implementation and cabled verification. Section 9.9 records the
+preamble comparison and the decision to retain eight symbols.
 
 Terms used throughout:
 
@@ -1837,6 +1838,21 @@ A → B began using rung 8 at 27 dB on the way up, and B → A at
 The entire sweep had zero concealment and zero encoder overruns.
 Both boards returned to idle fixed 64K on PA row 8 with the LDA at
 0 dB. [Per-over results](docs/adr_rung8_cabled.csv)
+
+**Live speech on v3.** The owner listened to one clip at a time on the
+cabled bench at 917.6 MHz and PA row 8. The counts cover the entire
+keyed interval. Every clip was intelligible with no clicks or gaps.
+
+| Direction | LDA (dB) | Rung and codec | Frames played / sent | Peak TX queue |
+|---|---:|---|---:|---:|
+| A → B | 0 | 8, Codec2 700C, pinned | 654 / 654 | 64 B |
+| B → A | 28 | 8, Codec2 700C, pinned | 474 / 474 | 64 B |
+| B → A | 0 | 1, Opus 48K, adaptive | 617 / 617 | 960 B |
+
+With both boards unpinned, both directions used rung 8 at 28 dB
+and returned to rung 1 at 0 dB after exchanging fresh rate requests.
+The listening clips reported zero concealment, bad frames, queue
+overflows and mic overruns.
 
 The host policy test, 39 manual cases, 16 adaptive scenarios and all
 nine fixed rates passed. The manual cases verify reception after the
