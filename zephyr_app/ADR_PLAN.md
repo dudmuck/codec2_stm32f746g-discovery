@@ -1851,7 +1851,15 @@ played, and the configured guard stays at 10 ms. Board B's CH9 MISO
 probe was removed to restore radio initialization. Its capture timing
 uses DIO8, BUSY and SPI MOSI. [Guard measurements](docs/adr_500khz_guard.md)
 
-The near-1% gate and threshold rechecks for the existing rungs remain open.
+**Near-1% recheck.** Board B sent to Board A using the Section 9.7
+calibration setup. The rounded thresholds for rungs 1–7 remained within
+0.5 dB of their active values. On rungs 3–7 the gate passed early
+frames with the normalized announce SNR at or above its limit and
+muted all 25 early frames after the five controlled weak announces.
+The held rung 5 over played two corrupt early frames from a packet
+that later failed CRC, as covered in Section 9.2. Both boards returned
+to idle fixed 64K on PA row 8 and the LDA returned to 0 dB.
+[Threshold and gate measurements](docs/adr_500khz_near_limit.md)
 
 A second reader checked this section's figures on
 2026-12-07 against the datasheet PDF, the driver's time-on-air function and
