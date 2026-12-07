@@ -1843,9 +1843,15 @@ nine fixed rates passed. The manual cases verify reception after the
 first rung 8 packet is dropped, recovery after malformed and short
 announces, and the normalized first-frame gate on rung 3.
 
-The cabled runs retained the 10 ms guard. The change-of-bandwidth
-logic-analyzer timing and the near-1% gate and threshold rechecks for
-the existing rungs are still open.
+**Bandwidth-switch guard.** Four analyzer captures covered rung 1 and
+pinned rung 0 in both directions. After the 500 kHz announce RX IRQ,
+the receiver took at most 1.075 ms to complete SetRx at 1000 kHz.
+The smallest margin before first data SetTx was 10.185 ms. All 57 frames
+played, and the configured guard stays at 10 ms. Board B's CH9 MISO
+probe was removed to restore radio initialization. Its capture timing
+uses DIO8, BUSY and SPI MOSI. [Guard measurements](docs/adr_500khz_guard.md)
+
+The near-1% gate and threshold rechecks for the existing rungs remain open.
 
 A second reader checked this section's figures on
 2026-12-07 against the datasheet PDF, the driver's time-on-air function and
@@ -2036,7 +2042,7 @@ Work:
    `arm_receive_timeout()` does, so that a lost first packet does not end
    the over on any rung.
 5. Measure the guard time for a change of bandwidth with the logic analyzer,
-   as in phase 2.
+   as in phase 2. Complete, with the 10 ms guard retained.
 6. Host simulation: the radio model needs the bandwidth of each setting.
    Add a sweep that reaches rung 8 and returns, and a case that drops the
    first stream packet of a rung 8 over. Check that malformed and
