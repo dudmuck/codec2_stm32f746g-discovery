@@ -97,6 +97,9 @@ static const struct {
 	{ 125, 12, 16 }, /* Receive the terminated-port reference at default power. */
 	{ 500, 11, 100 },
 	{ 500, 12, 68 },
+	{ 125, 7, 164 },
+	{ 125, 8, 84 },
+	{ 125, 9, 44 },
 };
 
 struct measure_samples {
