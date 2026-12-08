@@ -2,6 +2,7 @@
 #define ADR_STREAM_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef CONFIG_APP_ADR
 bool adr_enabled(void);
@@ -20,6 +21,9 @@ void adr_cycle_measure_profile(void);
 void adr_toggle_measure_replay(void);
 void adr_set_bench_power(bool next);
 void adr_reset_stats(void);
+#ifdef CONFIG_APP_FHSS_CAD_BENCH
+bool adr_cad_bench_command(uint8_t key);
+#endif
 #endif
 
 #endif

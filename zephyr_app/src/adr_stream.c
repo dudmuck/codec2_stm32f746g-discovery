@@ -14,6 +14,9 @@
 #include "adr_stream.h"
 #include "app.h"
 #include "audio_pcm.h"
+#ifdef CONFIG_APP_FHSS_CAD_BENCH
+#include "fhss_cad_bench.h"
+#endif
 #include "lr20xx.h"
 #include "lr20xx_board.h"
 #include "lr20xx_radio_fifo.h"
@@ -200,6 +203,30 @@ static void enter_listen(void)
 	rx_have_left = false;
 	rx_conceal = 0;
 }
+
+#ifdef CONFIG_APP_FHSS_CAD_BENCH
+bool adr_cad_bench_command(uint8_t key)
+{
+	if (key == 'H' && !fhss_cad_bench_enabled()) {
+		if (adr_idle() && !measure_rx && pa_row == 8) {
+			fhss_cad_bench_enter();
+		}
+		return true;
+	}
+	if (!fhss_cad_bench_enabled()) {
+		return false;
+	}
+	if (key == 'H') {
+		fhss_cad_bench_leave();
+		enter_listen();
+	} else if (key != 'R') {
+		fhss_cad_bench_command(key);
+	} else {
+		return false;
+	}
+	return true;
+}
+#endif
 
 void adr_enable(bool on)
 {
@@ -522,6 +549,9 @@ static bool send_packet(bool announce, bool end, unsigned bytes)
 
 void adr_tx_done(void)
 {
+#ifdef CONFIG_APP_FHSS_CAD_BENCH
+	fhss_cad_bench_tx_done();
+#endif
 	tx_busy = false;
 	tx_done_at = app_ticks();
 	app_wake();
@@ -1166,6 +1196,13 @@ static bool service_packet(void)
 
 void adr_service(bool ptt)
 {
+#ifdef CONFIG_APP_FHSS_CAD_BENCH
+	if (fhss_cad_bench_enabled()) {
+		fhss_cad_bench_service();
+		ptt_previous = ptt;
+		return;
+	}
+#endif
 	if (heard_since_tx && app_ticks() - request_at > ADR_REQUEST_MAX_AGE_MS) {
 		heard_since_tx = false;
 		show_requests();

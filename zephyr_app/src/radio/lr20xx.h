@@ -54,6 +54,10 @@ extern void (*LR20xx_preambleDetected)(void);
 extern void (*LR20xx_fifoTx)(lr20xx_radio_fifo_flag_t tx_fifo_flags);
 extern void (*LR20xx_fifoRx)(lr20xx_radio_fifo_flag_t rx_fifo_flags);
 
+#define LR20XX_APP_NORMAL_IRQS (LR20XX_SYSTEM_IRQ_TX_DONE | LR20XX_SYSTEM_IRQ_RX_DONE | \
+				LR20XX_SYSTEM_IRQ_TIMEOUT | LR20XX_SYSTEM_IRQ_ERROR | \
+				LR20XX_SYSTEM_IRQ_FIFO_TX | LR20XX_SYSTEM_IRQ_FIFO_RX)
+
 extern lr20xx_system_chip_modes_t LR20xx_chipMode;
 
 #endif /* LR20XX_APP_H */

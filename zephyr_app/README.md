@@ -172,7 +172,7 @@ items. Open it in a browser: GitHub shows only its source.
 
 | Key | Action |
 |-----|--------|
-| `I` | Cycle packet measurement profiles. Profile 0 uses the selected rung. Profiles 1–3 use 16-byte packets at SF8 / 1000 kHz, SF7 / 500 kHz and SF12 / 125 kHz. Profiles 4 and 5 use 100-byte SF11 / 500 kHz and 68-byte SF12 / 500 kHz packets. |
+| `I` | Cycle packet measurement profiles. Profile 0 uses the selected rung. Profiles 1–3 use 16-byte packets at SF8 / 1000 kHz, SF7 / 500 kHz and SF12 / 125 kHz. Profiles 4 and 5 use 100-byte SF11 / 500 kHz and 68-byte SF12 / 500 kHz packets. Profiles 6–8 use SF7, SF8 and SF9 at 125 kHz, with 164, 84 and 44 bytes respectively. |
 | `M` | Toggle receive-only packet scoring. Entering clears the counters. Read `?` before leaving. |
 | `G` | Send 200 measurement packets, or stop an active burst after its current packet. |
 | `J` | Use the same printable `ABC…ZABC…` payload for each packet. For generator replay, calculate loss against the generator's transmitted packet count. |
@@ -183,6 +183,15 @@ For a two-board packet test, set the same profile and rung on both boards,
 arm the receiver with `M`, start the burst with `G`, and read `?` at the
 receiver after the transmitter reports 200 sent. Check the overflow count
 before using the result in a sensitivity sweep.
+
+For conducted CAD measurements, build with
+`-DCONFIG_APP_FHSS_CAD_BENCH=y` and boot on PA row 8. While ADR
+is idle, `H` enters or leaves the test. The 24 setting keys
+`0`–`9` and `a`–`n` encode SF, symbol count, fast CAD and
+preamble-only detection in that order. `M` runs 1,000 quiet
+sweeps, `N` runs 200, and `S` scans for numbered sync bursts.
+`G` and `J` send 100 or 20 bounded bursts on 917.8 MHz with
+varying gaps. `?` reads the counters and `X` stops the run.
 
 `tests/host_sim/adr_matrix.py` checks the manual-rung exchanges, PTT release
 timing, recovery from lost or corrupt packets, and SNR gating for a sudden

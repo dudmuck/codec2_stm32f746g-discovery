@@ -57,6 +57,12 @@ bool LR20xx_service()
         lr20xx_system_irq_mask_t irqFlags;
         ASSERT_LR20XX_RC( lr20xx_system_get_and_clear_irq_status(NULL, &irqFlags) );
 
+#ifdef CONFIG_APP_FHSS_CAD_BENCH
+        if ((irqFlags & LR20XX_SYSTEM_IRQ_CAD_DONE) && LR20xx_cadDone != NULL) {
+            LR20xx_cadDone((irqFlags & LR20XX_SYSTEM_IRQ_CAD_DETECTED) != 0);
+        }
+#endif
+
         if (irqFlags & LR20XX_SYSTEM_IRQ_TX_DONE) {
 			LR20xx_chipMode = LR20XX_SYSTEM_CHIP_MODE_STBY_RC;
             if (LR20xx_txDone)

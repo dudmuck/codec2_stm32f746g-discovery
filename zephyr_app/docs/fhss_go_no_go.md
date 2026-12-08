@@ -30,3 +30,51 @@ in favor of FHSS would depend on frequency diversity and acceptable
 sync acquisition at the weaker signal levels.
 
 [Per-cell packet counts and SNR](fhss_sensitivity.csv)
+
+## CAD strong-signal screen
+
+The receiver scanned all 50 channels at 125 kHz. For each setting,
+the quiet run measured 200 sweeps with the other board silent. The
+false-sweep rate below scales the count of sweeps with at least one
+detection to 1,000 sweeps. In the signal runs, Board B sent sequence-
+numbered 394–395 ms sync bursts on channel 30, 917.8 MHz, at PA row 8.
+The gaps varied between bursts. Board A counted each unique valid
+sync payload acquired on the transmitted channel. The selected CAD
+exit mode held RX after a detection, including false detections.
+
+| SF | Symbols | Fast | Preamble only | Quiet mean / max (ms) | Quiet sweeps with hits per 1,000 | Strong sync received / sent |
+|---:|---:|:---:|:---:|---:|---:|---:|
+| 7 | 1 | Off | Off | 66.12 / 66.14 | 425 | 14 / 20 |
+| 7 | 1 | Off | On | 66.33 / 66.35 | 0 | 20 / 20 |
+| 7 | 1 | On | Off | 66.11 / 66.14 | 290 | 16 / 20 |
+| 7 | 1 | On | On | 66.31 / 66.35 | 0 | 20 / 20 |
+| 7 | 2 | Off | Off | 117.31 / 117.35 | 80 | 19 / 20 |
+| 7 | 2 | Off | On | 117.53 / 117.55 | 0 | 20 / 20 |
+| 7 | 2 | On | Off | 69.33 / 74.30 | 65 | 18 / 20 |
+| 7 | 2 | On | On | 66.41 / 68.37 | 0 | 20 / 20 |
+| 8 | 1 | Off | Off | 119.11 / 119.14 | 340 | 10 / 20 |
+| 8 | 1 | Off | On | 119.52 / 119.56 | 0 | 20 / 20 |
+| 8 | 1 | On | Off | 119.12 / 119.14 | 350 | 13 / 20 |
+| 8 | 1 | On | On | 119.53 / 119.55 | 0 | 20 / 20 |
+| 8 | 2 | Off | Off | 221.51 / 221.55 | 130 | 18 / 20 |
+| 8 | 2 | Off | On | 221.93 / 221.96 | 0 | 20 / 20 |
+| 8 | 2 | On | Off | 129.79 / 149.84 | 110 | 17 / 20 |
+| 8 | 2 | On | On | 119.82 / 123.62 | 0 | 20 / 20 |
+| 9 | 1 | Off | Off | 226.71 / 226.74 | 345 | 9 / 20 |
+| 9 | 1 | Off | On | 227.53 / 227.55 | 0 | 20 / 20 |
+| 9 | 1 | On | Off | 226.71 / 226.73 | 380 | 7 / 20 |
+| 9 | 1 | On | On | 227.53 / 227.55 | 0 | 20 / 20 |
+| 9 | 2 | Off | Off | 431.51 / 431.53 | 205 | 9 / 20 |
+| 9 | 2 | Off | On | 432.32 / 432.36 | 0 | 11 / 20 |
+| 9 | 2 | On | Off | 249.48 / 275.87 | 140 | 16 / 20 |
+| 9 | 2 | On | On | 228.47 / 235.72 | 0 | 18 / 20 |
+
+All preamble-only settings reported zero false detections in their
+quiet samples. That result is based on 200 sweeps per setting. With
+SF9, one-symbol preamble-only CAD averaged about 228 ms, within the
+324 ms preamble budget, and acquired 20 of 20 strong bursts with fast
+CAD on or off. Two-symbol SF9 with fast CAD off took about 432 ms,
+beyond the preamble, and acquired 11 of 20 strong bursts even with
+preamble-only detection.
+
+[CAD measurements](fhss_cad.csv)

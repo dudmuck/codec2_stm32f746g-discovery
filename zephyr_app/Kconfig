@@ -54,6 +54,10 @@ config APP_ADR
 	depends on APP_MODEM_LORA
 	default y
 
+config APP_FHSS_CAD_BENCH
+	bool "Enable the conducted FHSS CAD bench test"
+	depends on APP_ADR
+
 config APP_ADR_BENCH_TX_ROW
 	int "Boot ADR bench PA row"
 	depends on APP_ADR

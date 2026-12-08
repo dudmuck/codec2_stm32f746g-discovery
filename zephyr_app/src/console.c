@@ -108,6 +108,11 @@ static void run_command(uint8_t c)
 #endif
 
 #ifdef CONFIG_APP_ADR
+#ifdef CONFIG_APP_FHSS_CAD_BENCH
+	if (adr_enabled() && adr_cad_bench_command(c)) {
+		return;
+	}
+#endif
 	if (c == 'A' || c == CMD_ADR_ON || c == CMD_ADR_OFF) {
 		if (c == 'A' || adr_enabled() != (c == CMD_ADR_ON)) {
 			stream_cmd_toggle_adr();
