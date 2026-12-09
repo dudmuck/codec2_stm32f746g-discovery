@@ -49,17 +49,32 @@ test counts and the last packet's reception metrics. `K` prints thread stack
 usage. The repository's `test_radio_link.sh` runs all nine fixed rates and
 accepts `TX_DEV` and `RX_DEV` overrides for the ST-Link by-id paths.
 
-### RF channels and startup scan
+### Startup spectral scan
 
-Before selecting a rate, tap **SCAN** or send `X` on the console. The 24
-bars show received power in dBm. Each bar averages the four latest sweeps
-in linear power. Its tick holds the highest single-sweep reading until
-you tap **CLR** or send `C`. Colours show the rise above the quietest
-channel. Tap a bar or step between bars with console `[` and `]`.
-**USE** (`U`) stores the selection for this session and returns to the
-rate menu. **BACK** (`X`) returns with the current session channel.
-The scan only receives and is available before the voice radio starts.
-`CONFIG_APP_CHANNEL_SCAN` controls its availability.
+Before selecting a rate, tap **SCAN** or send `X` on the console. This
+receive-only scan shows signal and noise power in dBm on channels 0–23,
+from 903.6 to 926.6 MHz in 1 MHz steps. Use the LR2021 shield's **sub-GHz**
+RF port for an antenna or a conducted measurement in this band.
+
+The radio takes 64 RSSI samples through a 1111 kHz receive filter at
+each channel centre. Each bar averages the latest four sweeps in linear
+power. The peak tick holds the highest single-sweep reading since the
+scan opened or since **CLR** (`C`). A full sweep took about 69 ms on
+the bench.
+
+Bar colours show the rise above the quietest channel in the current
+sweep display. Green means less than 1 dB above it, amber means 1–3 dB,
+and red means more than 3 dB. The quietest channel can still contain
+interference. The current operating channel is outlined. Select a bar
+by tapping it or stepping with console `[` and `]` to see its frequency,
+average, peak, and rise above the quietest bar.
+
+**USE** (`U`) sets the selected channel for this session and returns to
+the rate menu. **BACK** (`X`) returns with the current channel.
+`CONFIG_APP_CHANNEL_SCAN` controls whether the startup scan is
+available. [Bench measurements and CSVs](docs/channel_scan_bench.md)
+
+### Operating channel
 
 Use the channel UP/DOWN buttons on the radio screen, or `[` to step down
 and `]` to step up on the console. Channels 0–23 span 903.6–926.6 MHz
