@@ -75,6 +75,11 @@ typedef struct {
 extern lorahal_t lorahal;
 
 void radio_print_last_rx(void);
+unsigned radio_selected_frequency(void);
+int radio_frequency_channel(unsigned hz);
+void radio_print_frequency(void);
+/* Caller holds the radio lock and has checked that the link is idle. */
+bool radio_step_frequency(bool up);
 
 void sethal_lr20xx(void);
 void step_bw_lr20xx(bool up);

@@ -71,6 +71,7 @@ static void print_help(void)
 	printf("  q/a: mic vol   w/s: spkr vol\r\n");
 	printf("  b/B: BW down/up (SF auto-adjusted)\r\n");
 	printf("  f/F: SF down/up (faster/slower)\r\n");
+	printf("  [/]: RF channel down/up\r\n");
 	printf("  c/C: Opus complexity down/up\r\n");
 	printf("  K: thread stack usage\r\n");
 #ifdef CONFIG_APP_ADR
@@ -243,6 +244,10 @@ static void run_command(uint8_t c)
 	case 'F':
 		/* 'f' = faster (SF down), 'F' = slower (SF up) */
 		stream_cmd_step_sf(c == 'F');
+		break;
+	case '[':
+	case ']':
+		stream_cmd_step_channel(c == ']');
 		break;
 	case 'c':
 	case 'C': {

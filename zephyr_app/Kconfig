@@ -14,6 +14,7 @@ endchoice
 
 config APP_RF_FREQ_HZ
 	int "RF centre frequency [Hz]"
+	range 903000000 927000000
 	default 917600000
 
 config APP_TX_DBM

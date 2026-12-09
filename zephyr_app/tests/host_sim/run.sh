@@ -9,6 +9,7 @@
 #          C with N collides the first two transmissions
 #          E with N starts with two closely spaced overs from A
 #          W exercises touchscreen commands while receiving, transmitting and idle
+#          Y exercises retuning (build with SIM_RF_FREQ_HZ=915100000)
 #          M with A sends a measurement burst within the given test duration
 #          I uses the SF8/1000 16-byte measurement profile
 #          J sends and scores a repeated payload for generator replay

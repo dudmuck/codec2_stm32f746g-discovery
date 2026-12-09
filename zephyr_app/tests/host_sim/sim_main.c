@@ -128,6 +128,34 @@ static void touch_script(double duration)
 
 /* Node a talks, node b answers, node a talks again.  With flag D node b also
  * keys up for a second in the middle of a's first over. */
+static void frequency_script(double duration, bool adr)
+{
+	/* The test image boots at 915.1 MHz, between channels 11 and 12. */
+	app_post_cmd(is_a ? '[' : ']');
+	for (unsigned i = 0; i < 13; i++) {
+		app_post_cmd(is_a ? '[' : ']');
+	}
+	if (adr && !is_a) {
+		at(0.1);
+		app_post_cmd('M');
+		app_post_cmd('[');
+		app_post_cmd('M');
+	}
+	if (is_a) {
+		at(0.4);
+		app_post_cmd('t');
+		at(1.2);
+		app_post_cmd(']');
+		at(0.4 + duration);
+		app_post_cmd('r');
+	} else {
+		at(1.9);
+		app_post_cmd('[');
+	}
+	at(duration + 2.0);
+	app_post_cmd(is_a ? ']' : '[');
+}
+
 static void *script(void *arg)
 {
 	double extra = getenv("SIM_EXTRA_MS") ? atof(getenv("SIM_EXTRA_MS")) / 1000.0 : 0.0;
@@ -172,6 +200,8 @@ static void *script(void *arg)
 		adaptive_script(d);
 	} else if (strchr(flags, 'W')) {
 		touch_script(d);
+	} else if (strchr(flags, 'Y')) {
+		frequency_script(d, manual_adr);
 	} else if (is_a) {
 		at(0.3); ptt(1);
 		at(0.3 + d); ptt(0);
@@ -189,7 +219,7 @@ static void *script(void *arg)
 		at(d + 1.8); ptt(1);
 		at(2 * d + 1.8); ptt(0);
 	}
-	if (!measure && !adaptive) {
+	if (!measure && !adaptive && !strchr(flags, 'Y')) {
 		at(3 * d + 6.0);
 	}
 	app_post_cmd('?');

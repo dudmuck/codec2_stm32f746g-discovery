@@ -461,32 +461,22 @@ static void LoRaModemConfig_lr20xx(unsigned bwKHz, uint8_t sf, uint8_t cr)
 }
 #endif /* MODEM_FSK */
 
-/* Calibration delta threshold in Hz (50 MHz) */
-#define LR20XX_CALIBRATION_DELTA_HZ    50000000
-
-static uint32_t last_calibrated_freq_hz = 0;
 static uint32_t current_rf_freq_hz = 0;
 
 void SetChannel_lr20xx(unsigned hz)
 {
-	current_rf_freq_hz = hz;
 	ASSERT_LR20XX_RC( lr20xx_radio_common_set_rf_freq(NULL, hz) );
-
-	/* Calibrate front end if frequency changed significantly */
-	uint32_t freq_diff;
-	if (hz > last_calibrated_freq_hz)
-		freq_diff = hz - last_calibrated_freq_hz;
-	else
-		freq_diff = last_calibrated_freq_hz - hz;
-
-	if (freq_diff >= LR20XX_CALIBRATION_DELTA_HZ || last_calibrated_freq_hz == 0) {
-		lr20xx_radio_common_front_end_calibration_value_t calibration = {
-			.frequency_in_hertz = hz,
-			.rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF,
+	if (current_rf_freq_hz == 0) {
+		/* Cover the entire selectable band on the LF receive path. */
+		const lr20xx_radio_common_front_end_calibration_value_t calibration[] = {
+			{ .frequency_in_hertz = 908000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
+			{ .frequency_in_hertz = 916000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
+			{ .frequency_in_hertz = 924000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
 		};
-		ASSERT_LR20XX_RC( lr20xx_radio_common_calibrate_front_end_helper(NULL, &calibration, 1) );
-		last_calibrated_freq_hz = hz;
+		ASSERT_LR20XX_RC( lr20xx_radio_common_calibrate_front_end_helper(
+			NULL, calibration, sizeof(calibration) / sizeof(calibration[0])) );
 	}
+	current_rf_freq_hz = hz;
 }
 
 /* Payload length last written to the chip's packet parameters (0 = unknown) */

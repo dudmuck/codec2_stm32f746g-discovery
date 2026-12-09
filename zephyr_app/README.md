@@ -49,6 +49,14 @@ test counts and the last packet's reception metrics. `K` prints thread stack
 usage. The repository's `test_radio_link.sh` runs all nine fixed rates and
 accepts `TX_DEV` and `RX_DEV` overrides for the ST-Link by-id paths.
 
+Use the channel UP/DOWN buttons on the radio screen, or `[` to step down
+and `]` to step up on the console. Channels 0–23 span 903.6–926.6 MHz
+in 1 MHz steps. Set both stations to the same channel while idle. The
+setting works in fixed-rate and ADR modes and resets to
+`CONFIG_APP_RF_FREQ_HZ` at boot (917.6 MHz, channel 14, by default).
+From an off-grid boot frequency, the first step selects the nearest
+channel in the chosen direction. Steps stop at the ends of the grid.
+
 ### Local codec loopback
 
 Select any fixed rate to start the audio. With headphones attached, use
@@ -98,6 +106,7 @@ not the hardware drivers.
     ./build.sh                # AddressSanitizer + UBSan
     ./matrix.sh 3 T all_      # all 9 rates: a talks, b answers, a talks again
     ./matrix.sh 3 TD dbl_     # same, with both stations keying up at once
+    python3 frequency_test.py # off-grid boot, channel limits and busy rejection
 
 See the comments in `run.sh` for the options.
 

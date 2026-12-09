@@ -10,6 +10,7 @@ D=$R/lr20xx_driver
 B=${SIM_BUILD_DIR:-$HERE/build}
 OUT=${1:-sim}
 SAN=${2:--fsanitize=address,undefined -fno-omit-frame-pointer}
+RF_FREQ_HZ=${SIM_RF_FREQ_HZ:-917600000}
 mkdir -p "$B"
 
 # libopus for the host: fixed point, like the firmware
@@ -30,7 +31,7 @@ fi
 
 CF="-std=gnu11 -O1 -g -pthread -Wall -Wno-unused-function $SAN \
  -I$R/codec2/src -I$B/codec2 -DCONFIG_APP_ADR=1 -I$HERE/shim -I$A -I$A/radio -I$R/opus_wrapper -I$R/opus/include -I$D/inc \
- -DENABLE_LR20XX -DMODEM_LORA -DCONFIG_APP_RF_FREQ_HZ=917600000 -DCONFIG_APP_TX_DBM=-5 -DCONFIG_APP_ADR_BENCH_TX_ROW=0 \
+ -DENABLE_LR20XX -DMODEM_LORA -DCONFIG_APP_RF_FREQ_HZ=$RF_FREQ_HZ -DCONFIG_APP_TX_DBM=-5 -DCONFIG_APP_ADR_BENCH_TX_ROW=0 \
  -DCONFIG_APP_CODEC_STACK_SIZE=32768 -DCONFIG_MAIN_THREAD_PRIORITY=4"
 O=$B/obj_$OUT; mkdir -p "$O"
 # the application, unmodified

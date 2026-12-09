@@ -6,6 +6,7 @@
  * radio lock held.
  */
 #include <stdlib.h>
+#include <zephyr/sys/atomic.h>
 
 #include "app.h"
 #include "adr_stream.h"
@@ -16,6 +17,64 @@
 #include "ui.h"
 
 lorahal_t lorahal;
+
+#define CHANNEL_FIRST_HZ 903600000U
+#define CHANNEL_STEP_HZ    1000000U
+#define CHANNEL_LAST_HZ  926600000U
+
+static atomic_t selected_frequency = CONFIG_APP_RF_FREQ_HZ;
+
+unsigned radio_selected_frequency(void)
+{
+	return atomic_get(&selected_frequency);
+}
+
+int radio_frequency_channel(unsigned hz)
+{
+	if (hz < CHANNEL_FIRST_HZ || hz > CHANNEL_LAST_HZ ||
+	    (hz - CHANNEL_FIRST_HZ) % CHANNEL_STEP_HZ) {
+		return -1;
+	}
+	return (hz - CHANNEL_FIRST_HZ) / CHANNEL_STEP_HZ;
+}
+
+void radio_print_frequency(void)
+{
+	unsigned hz = radio_selected_frequency();
+	int channel = radio_frequency_channel(hz);
+
+	if (channel >= 0) {
+		printf("RF ch %d %u.%u MHz\r\n", channel, hz / 1000000, (hz / 100000) % 10);
+	} else {
+		printf("RF %u.%06u MHz\r\n", hz / 1000000, hz % 1000000);
+	}
+}
+
+bool radio_step_frequency(bool up)
+{
+	unsigned hz = radio_selected_frequency();
+	unsigned next;
+
+	if ((up && hz >= CHANNEL_LAST_HZ) || (!up && hz <= CHANNEL_FIRST_HZ)) {
+		printf("Channel at limit\r\n");
+		return false;
+	}
+	if (hz < CHANNEL_FIRST_HZ) {
+		next = CHANNEL_FIRST_HZ;
+	} else if (hz > CHANNEL_LAST_HZ) {
+		next = CHANNEL_LAST_HZ;
+	} else {
+		/* Round to the next grid point strictly in the requested direction. */
+		unsigned offset = hz - CHANNEL_FIRST_HZ;
+		unsigned step = up ? offset / CHANNEL_STEP_HZ + 1 : (offset - 1) / CHANNEL_STEP_HZ;
+
+		next = CHANNEL_FIRST_HZ + step * CHANNEL_STEP_HZ;
+	}
+	lorahal.standby();
+	lorahal.setChannel(next);
+	atomic_set(&selected_frequency, next);
+	return true;
+}
 
 volatile unsigned tickAtIrq;
 
@@ -276,6 +335,7 @@ void radio_print_status(void)
 	lorahal.printOpMode();
 	printf("%uKHz SF%u ", get_bw_khz_lr20xx(), get_sf_lr20xx());
 	printf("%luHz\r\n", (unsigned long)get_freq_hz_lr20xx());
+	radio_print_frequency();
 }
 
 /* Caller holds the radio lock. */
@@ -338,7 +398,8 @@ void start_radio(void)
 	lorahal.loRaModemConfig(lora_bw_khz, sf_at_500KHz, 1);
 #endif
 
-	lorahal.setChannel(CONFIG_APP_RF_FREQ_HZ);
+	lorahal.setChannel(radio_selected_frequency());
+	radio_print_frequency();
 
 	lorahal.set_tx_dbm(CONFIG_APP_TX_DBM);
 #if defined(CONFIG_APP_ADR) && CONFIG_APP_ADR_BENCH_TX_ROW != 0

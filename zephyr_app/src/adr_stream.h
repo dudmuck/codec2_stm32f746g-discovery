@@ -7,6 +7,7 @@
 #ifdef CONFIG_APP_ADR
 bool adr_enabled(void);
 bool adr_idle(void);
+bool adr_can_retune(void);
 void adr_enable(bool enabled);
 void adr_select_rung(unsigned index);
 void adr_unpin_rung(void);

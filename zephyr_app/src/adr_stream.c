@@ -158,6 +158,11 @@ bool adr_idle(void)
 	return state == ADR_LISTEN && !measure_tx;
 }
 
+bool adr_can_retune(void)
+{
+	return adr_idle() && !measure_rx;
+}
+
 static void clear_rx(void)
 {
 	lr20xx_radio_fifo_clear_rx(NULL);

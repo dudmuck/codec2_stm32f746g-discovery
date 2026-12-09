@@ -988,6 +988,33 @@ static bool radio_cfg_allowed(void)
 	return true;
 }
 
+void stream_cmd_step_channel(bool up)
+{
+	bool adr = false;
+	bool receiving = currently_decoding || terminate_spkr_at_tick;
+
+#ifdef CONFIG_APP_ADR
+	adr = adr_enabled();
+	if (adr) {
+		receiving = !adr_can_retune();
+	}
+#endif
+	radio_lock();
+	if (ptt_button || uart_tx_active || !radio_cfg_allowed() || receiving ||
+	    rx_fifo_read_idx || radio_rx_done_peek() >= 0) {
+		printf("Wait for idle before changing channel\r\n");
+	} else if (radio_step_frequency(up)) {
+		lr20xx_radio_fifo_clear_rx(NULL);
+		if (adr) {
+			lorahal.rx(0);
+		} else {
+			lora_rx_begin();
+		}
+		radio_print_frequency();
+	}
+	radio_unlock();
+}
+
 /* Recompute SF / buffering for the current BW, SF and packet length, and go
  * back to receive.  Radio lock held, chip in standby. */
 static void radio_cfg_apply(void)

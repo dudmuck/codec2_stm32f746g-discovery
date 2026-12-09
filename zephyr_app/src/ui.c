@@ -75,6 +75,7 @@ static lv_obj_t *msg_label;
 static lv_obj_t *bw_label;
 static lv_obj_t *sf_label;
 static lv_obj_t *mic_label;
+static lv_obj_t *channel_label;
 static lv_obj_t *pktlen_label;
 static lv_obj_t *status_label;
 static lv_obj_t *opmode_label;
@@ -254,10 +255,11 @@ static void build_radio_screen(void)
 	lv_obj_set_style_text_color(label, radio_audio_ok ? COLOR_GREEN : COLOR_RED, 0);
 	lv_obj_align(label, LV_ALIGN_TOP_MID, 0, 30);
 
-	/* same commands as the console: B/b bandwidth, F/f spreading factor,
-	 * q/a microphone gain */
+	/* Post the same commands as the console. */
 	bw_label = make_updown(scr, 10, 50, 'B', 'b', &fixed_radio_buttons[0]);
-	sf_label = make_updown(scr, 190, 50, 'F', 'f', &fixed_radio_buttons[2]);
+	sf_label = make_updown(scr, 126, 50, 'F', 'f', &fixed_radio_buttons[2]);
+	channel_label = make_updown(scr, 230, 50, ']', '[', NULL);
+	lv_obj_set_style_text_font(channel_label, &lv_font_montserrat_14, 0);
 	mic_label = make_updown(scr, 370, 50, 'q', 'a', NULL);
 
 	fixed_radio_buttons[4] = make_button(scr, "UP", &lv_font_montserrat_14, 10, 152, 84, 30,
@@ -337,6 +339,7 @@ static void refresh_radio_screen(void)
 	static unsigned shown_bw = UINT32_MAX;
 	static unsigned shown_sf = UINT32_MAX;
 	static unsigned shown_mic = UINT32_MAX;
+	static unsigned shown_frequency = UINT32_MAX;
 	static unsigned shown_pktlen = UINT32_MAX;
 	static unsigned shown_mode = UINT32_MAX;
 	unsigned v;
@@ -355,6 +358,18 @@ static void refresh_radio_screen(void)
 	if (v != shown_mic) {
 		shown_mic = v;
 		lv_label_set_text_fmt(mic_label, "mic:%u", v);
+	}
+	v = radio_selected_frequency();
+	if (v != shown_frequency) {
+		int channel = radio_frequency_channel(v);
+
+		shown_frequency = v;
+		if (channel >= 0) {
+			lv_label_set_text_fmt(channel_label, "ch %d  %u.%u MHz", channel,
+					      v / 1000000, (v / 100000) % 10);
+		} else {
+			lv_label_set_text_fmt(channel_label, "%u.%06u MHz", v / 1000000, v % 1000000);
+		}
 	}
 	v = lora_payload_length;
 	if (v != shown_pktlen) {

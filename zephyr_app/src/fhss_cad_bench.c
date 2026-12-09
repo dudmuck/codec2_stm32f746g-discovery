@@ -194,14 +194,6 @@ void fhss_cad_bench_enter(void)
 	stop();
 	enabled = true;
 	LR20xx_cadDone = cad_done;
-	const lr20xx_radio_common_front_end_calibration_value_t calibration[] = {
-		{ .frequency_in_hertz = 908000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
-		{ .frequency_in_hertz = 916000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
-		{ .frequency_in_hertz = 924000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
-	};
-
-	ASSERT_LR20XX_RC(lr20xx_radio_common_calibrate_front_end_helper(
-		NULL, calibration, ARRAY_SIZE(calibration)));
 	ASSERT_LR20XX_RC(lr20xx_system_set_dio_irq_cfg(
 		NULL, LR20XX_SYSTEM_DIO_8, LR20XX_APP_NORMAL_IRQS | LR20XX_SYSTEM_IRQ_CAD_DONE));
 	radio_unlock();
@@ -215,7 +207,7 @@ void fhss_cad_bench_leave(void)
 	enabled = false;
 	pending_end = false;
 	LR20xx_cadDone = NULL;
-	lorahal.setChannel(CONFIG_APP_RF_FREQ_HZ);
+	lorahal.setChannel(radio_selected_frequency());
 	lorahal.loRaPacketConfig(8, false, false, false);
 	ASSERT_LR20XX_RC(lr20xx_radio_common_set_rx_tx_fallback_mode(
 		NULL, LR20XX_RADIO_FALLBACK_STDBY_RC));
