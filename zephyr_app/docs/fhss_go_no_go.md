@@ -132,3 +132,20 @@ Both boards returned to the normal 917.6 MHz measurement build and
 parked at fixed 64K on PA row 8. The LDA returned to 0 dB and 917.6 MHz.
 
 [917.8 MHz per-cell packet counts and SNR](fhss_cad_channel_sensitivity.csv)
+
+## Owner decision
+
+On 2026-12-08 the owner decided not to build FHSS. A selectable fixed
+frequency within 902 to 928 MHz is planned instead, so the link can move
+off an occupied frequency without losing ADR range.
+
+Two points were left open, in case hopping is reconsidered:
+
+- SF9 with 2-symbol fast preamble-only CAD caught 18 of 20 strong bursts.
+  Both misses were detections on the wrong channel. It was not tested at
+  weak levels. At SF8 the same setting was 1.6 to 2.3 dB more sensitive
+  than the other preamble-only settings, so it could narrow H2's gap
+  between sync and data. It cannot close the data gap to rung 8.
+- The strongest level tested was the 0 dB LDA reference, about −100 dBm
+  at the receiver. Wrong-channel detections at close range were not
+  measured.
