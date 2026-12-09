@@ -12,6 +12,9 @@
 #include <lr20xx_status.h>
 #include <lr20xx_radio_fifo_types.h>
 
+void lr20xx_init_frontend(void);
+lr20xx_status_t lr20xx_calibrate_band(void);
+
 /*!
  * @brief Stringify constants
  */

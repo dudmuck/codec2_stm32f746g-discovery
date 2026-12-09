@@ -22,6 +22,9 @@ void adr_cycle_measure_profile(void);
 void adr_toggle_measure_replay(void);
 void adr_set_bench_power(bool next);
 void adr_reset_stats(void);
+#ifdef CONFIG_APP_CHANNEL_SCAN_BENCH
+bool adr_carrier_command(uint8_t key);
+#endif
 #ifdef CONFIG_APP_FHSS_CAD_BENCH
 bool adr_cad_bench_command(uint8_t key);
 #endif

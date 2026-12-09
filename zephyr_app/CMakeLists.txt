@@ -33,7 +33,9 @@ zephyr_library_sources(
   ${LR20XX_DRIVER_DIR}/src/lr20xx_regmem.c
 )
 zephyr_library_sources_ifdef(CONFIG_APP_MODEM_LORA ${LR20XX_DRIVER_DIR}/src/lr20xx_radio_lora.c)
-zephyr_library_sources_ifdef(CONFIG_APP_MODEM_FSK  ${LR20XX_DRIVER_DIR}/src/lr20xx_radio_fsk.c)
+if(CONFIG_APP_MODEM_FSK OR CONFIG_APP_CHANNEL_SCAN)
+  zephyr_library_sources(${LR20XX_DRIVER_DIR}/src/lr20xx_radio_fsk.c)
+endif()
 zephyr_library_include_directories(${LR20XX_DRIVER_DIR}/inc)
 
 # ---- WM8994 codec + SAI2 glue from the ST board support package --------------
@@ -82,6 +84,9 @@ target_link_libraries(app PRIVATE opus lr20xx_driver bsp_audio)
 
 if(CONFIG_APP_CODEC_LOOPBACK)
   target_sources(app PRIVATE src/loopback.c)
+endif()
+if(CONFIG_APP_CHANNEL_SCAN)
+  target_sources(app PRIVATE src/channel_scan.c src/channel_scan_math.c)
 endif()
 if(CONFIG_APP_ADR)
   target_sources(app PRIVATE src/adr_stream.c src/adr_policy.c)

@@ -12,7 +12,8 @@ BUILD = Path(os.environ.get("SIM_BUILD_DIR", HERE / "build")).resolve()
 
 def check_node(log, channels, busy_count):
     text = log.read_text()
-    assert text.count("RF 915.100000 MHz") == 1, log
+    # The rate menu reports the session frequency and radio init reports it again.
+    assert text.count("RF 915.100000 MHz") == 2, log
     actual = re.findall(r"^RF ch (\d+) (\d+\.\d) MHz$", text, re.MULTILINE)
     expected = [(str(channel), f"{903.6 + channel:.1f}") for channel in channels]
     assert actual == expected, (log, actual, expected)

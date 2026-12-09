@@ -12,6 +12,7 @@
 
 #include "app.h"
 #include "audio.h"
+#include "channel_scan.h"
 #include "lr20xx_board.h"
 #include "lr20xx_radio_fifo.h"
 #include "radio.h"
@@ -80,6 +81,10 @@ static void print_rate_menu(void)
 	printf("Select Opus rate:\r\n");
 	printf("  0: 6K   1: 8K   2: 12K  3: 16K  4: 24K\r\n");
 	printf("  5: 32K  6: 48K  7: 64K  8: 96K\r\n");
+	radio_print_frequency();
+#ifdef CONFIG_APP_CHANNEL_SCAN
+	printf("  X: scan RF channels\r\n");
+#endif
 }
 
 /* Wait for a rate from the touch screen or the console and create the codec. */
@@ -91,6 +96,13 @@ static void select_rate(void)
 		int rate = -1;
 		int c = console_getc();
 
+#ifdef CONFIG_APP_CHANNEL_SCAN
+		if (c == 'X') {
+			channel_scan();
+			print_rate_menu();
+			continue;
+		}
+#endif
 		if (c < 0) {
 			k_msleep(10);
 			continue;

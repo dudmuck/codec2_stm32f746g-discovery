@@ -19,6 +19,7 @@
 #endif
 #include "lr20xx.h"
 #include "lr20xx_board.h"
+#include "lr20xx_radio_common.h"
 #include "lr20xx_radio_fifo.h"
 #include "lr20xx_system.h"
 #include "radio.h"
@@ -84,6 +85,11 @@ static struct adr_over_quality rx_quality;
 static unsigned rx_frames_at_announce;
 static bool trace_packets;
 static bool measure_rx, measure_tx;
+#ifdef CONFIG_APP_CHANNEL_SCAN_BENCH
+static bool carrier_on;
+static int carrier_offset;
+static uint32_t carrier_deadline;
+#endif
 static bool measure_stop, measure_replay;
 static unsigned measure_profile;
 static uint16_t measure_sent;
@@ -160,6 +166,11 @@ bool adr_idle(void)
 
 bool adr_can_retune(void)
 {
+#ifdef CONFIG_APP_CHANNEL_SCAN_BENCH
+	if (carrier_on) {
+		return false;
+	}
+#endif
 	return adr_idle() && !measure_rx;
 }
 
@@ -209,11 +220,65 @@ static void enter_listen(void)
 	rx_conceal = 0;
 }
 
+#ifdef CONFIG_APP_CHANNEL_SCAN_BENCH
+static void stop_carrier(void)
+{
+	radio_lock();
+	lorahal.standby();
+	lorahal.setChannel(radio_selected_frequency());
+	radio_unlock();
+	carrier_on = false;
+	enter_listen();
+	printf("SCAN carrier off\r\n");
+}
+
+bool adr_carrier_command(uint8_t key)
+{
+	if (carrier_on) {
+		if (key == 'Y' || key == 'r' || key == 'R') {
+			stop_carrier();
+		}
+		return key != 'R';
+	}
+	if (key != 'Y' && key != '+' && key != '-' && key != '=') {
+		return false;
+	}
+	if (!adr_can_retune() || pa_row != 8 || CONFIG_APP_TX_DBM > -5) {
+		printf("SCAN carrier requires idle ADR at PA row 8\r\n");
+		return true;
+	}
+	if (key != 'Y') {
+		carrier_offset = key == '=' ? 0 :
+			CLAMP(carrier_offset + (key == '+' ? 100000 : -100000), -600000, 600000);
+		printf("SCAN carrier offset %d Hz\r\n", carrier_offset);
+		return true;
+	}
+	int32_t hz = (int32_t)radio_selected_frequency() + carrier_offset;
+	if (hz < 903000000 || hz > 927000000) {
+		printf("SCAN carrier outside centre frequency range\r\n");
+		return true;
+	}
+	radio_lock();
+	lorahal.standby();
+	lorahal.setChannel(hz);
+	carrier_on = lr20xx_radio_common_set_tx_test_mode(
+		NULL, LR20XX_RADIO_COMMON_TX_TEST_MODE_CONTINUOUS_WAVE) == LR20XX_STATUS_OK;
+	carrier_deadline = app_ticks() + 15000;
+	radio_unlock();
+	if (carrier_on) {
+		printf("SCAN carrier on %ld Hz\r\n", (long)hz);
+	} else {
+		stop_carrier();
+	}
+	return true;
+}
+#endif
+
 #ifdef CONFIG_APP_FHSS_CAD_BENCH
 bool adr_cad_bench_command(uint8_t key)
 {
 	if (key == 'H' && !fhss_cad_bench_enabled()) {
-		if (adr_idle() && !measure_rx && pa_row == 8) {
+		if (adr_can_retune() && pa_row == 8) {
 			fhss_cad_bench_enter();
 		}
 		return true;
@@ -1201,6 +1266,15 @@ static bool service_packet(void)
 
 void adr_service(bool ptt)
 {
+#ifdef CONFIG_APP_CHANNEL_SCAN_BENCH
+	if (carrier_on) {
+		if (deadline_passed(carrier_deadline)) {
+			stop_carrier();
+		}
+		ptt_previous = ptt;
+		return;
+	}
+#endif
 #ifdef CONFIG_APP_FHSS_CAD_BENCH
 	if (fhss_cad_bench_enabled()) {
 		fhss_cad_bench_service();

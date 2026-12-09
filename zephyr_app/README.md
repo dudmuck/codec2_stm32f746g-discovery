@@ -49,6 +49,18 @@ test counts and the last packet's reception metrics. `K` prints thread stack
 usage. The repository's `test_radio_link.sh` runs all nine fixed rates and
 accepts `TX_DEV` and `RX_DEV` overrides for the ST-Link by-id paths.
 
+### RF channels and startup scan
+
+Before selecting a rate, tap **SCAN** or send `X` on the console. The 24
+bars show received power in dBm. Each bar averages the four latest sweeps
+in linear power. Its tick holds the highest single-sweep reading until
+you tap **CLR** or send `C`. Colours show the rise above the quietest
+channel. Tap a bar or step between bars with console `[` and `]`.
+**USE** (`U`) stores the selection for this session and returns to the
+rate menu. **BACK** (`X`) returns with the current session channel.
+The scan only receives and is available before the voice radio starts.
+`CONFIG_APP_CHANNEL_SCAN` controls its availability.
+
 Use the channel UP/DOWN buttons on the radio screen, or `[` to step down
 and `]` to step up on the console. Channels 0–23 span 903.6–926.6 MHz
 in 1 MHz steps. Set both stations to the same channel while idle. The
@@ -56,6 +68,13 @@ setting works in fixed-rate and ADR modes and resets to
 `CONFIG_APP_RF_FREQ_HZ` at boot (917.6 MHz, channel 14, by default).
 From an off-grid boot frequency, the first step selects the nearest
 channel in the chosen direction. Steps stop at the ends of the grid.
+
+The optional `CONFIG_APP_CHANNEL_SCAN_BENCH` build adds diagnostic
+captures (`D` for 1111 kHz and `d` for 111 kHz) and a conducted-test
+carrier. On the cabled transmitting board, enter idle ADR at PA row 8
+with `CONFIG_APP_TX_DBM` at −5 dBm or lower. `+` and `-` adjust the
+carrier offset in 100 kHz steps. `=` resets it. `Y` toggles the carrier,
+`r` stops it, and the carrier stops automatically after 15 seconds.
 
 ### Local codec loopback
 
@@ -107,6 +126,7 @@ not the hardware drivers.
     ./matrix.sh 3 T all_      # all 9 rates: a talks, b answers, a talks again
     ./matrix.sh 3 TD dbl_     # same, with both stations keying up at once
     python3 frequency_test.py # off-grid boot, channel limits and busy rejection
+    ./build/channel_scan_test # linear average, four-sweep history, peak and CLR
 
 See the comments in `run.sh` for the options.
 

@@ -14,6 +14,12 @@ void ui_start(void);
 /* Error text on the rate selection screen. */
 void ui_show_message(const char *msg);
 
+#ifdef CONFIG_APP_CHANNEL_SCAN
+struct scan_view;
+void ui_show_scan(bool show);
+void ui_update_scan(const struct scan_view *view);
+#endif
+
 /* Switch to the radio screen.  title is e.g. "L  24K  R". */
 void ui_show_radio(const char *title, bool audio_ok);
 

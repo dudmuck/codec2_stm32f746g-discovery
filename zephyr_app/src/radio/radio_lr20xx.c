@@ -175,12 +175,12 @@ static int lr20xx_hal_wait_on_busy( unsigned cnts )
 	return 0;
 }
 
-static void Init_lr20xx(const RadioEvents_t* e)
+void lr20xx_init_frontend(void)
 {
 	bool okay;
 
-	// pin initializtion require prior to using reset pin
-    init_lr20xx();
+	/* Configure the reset pin before driving it. */
+	init_lr20xx();
 
 	printf("Init_lr20xx built %s %s\r\n", __DATE__, __TIME__);
 	do {
@@ -192,15 +192,6 @@ static void Init_lr20xx(const RadioEvents_t* e)
 		}
 	} while (!okay);
 	printf("radio reset ok\r\n");
-
-    LR20xx_txDone = Radio_txDoneBottom;
-    LR20xx_rxDone = Radio_rx_done;
-    LR20xx_timeout = Radio_timeout_callback;
-    LR20xx_chipModeChange = Radio_chipModeChange;
-    LR20xx_dio8_topHalf = Radio_dio8_top_half;
-    lorahal.irqTopHalf = LR20xx_dio8_topHalf;
- 
-    RadioEvents = e;
 
 	/* After reset, the first command wakes the device but may not execute properly.
 	 * Send GetVersion first as a wake-up command (will return v0.0), then
@@ -238,6 +229,64 @@ static void Init_lr20xx(const RadioEvents_t* e)
 
 	/* Configure low frequency clock source (internal RC 32kHz) */
 	ASSERT_LR20XX_RC( lr20xx_system_cfg_lfclk(NULL, LR20XX_SYSTEM_LFCLK_RC) );
+
+	/* Configure RX path for LF with boost mode */
+	ASSERT_LR20XX_RC( lr20xx_radio_common_set_rx_path(NULL, LR20XX_RADIO_COMMON_RX_PATH_LF,
+	                                                   LR20XX_RADIO_COMMON_RX_PATH_BOOST_MODE_7) );
+
+	/* Set fallback mode after TX/RX to standby RC */
+	ASSERT_LR20XX_RC( lr20xx_radio_common_set_rx_tx_fallback_mode(NULL, LR20XX_RADIO_FALLBACK_STDBY_RC) );
+
+	/* Configure all DIO pins explicitly
+	 * Options for dio_function:
+	 *   LR20XX_SYSTEM_DIO_FUNC_NONE       - Not used
+	 *   LR20XX_SYSTEM_DIO_FUNC_IRQ        - Interrupt output
+	 *   LR20XX_SYSTEM_DIO_FUNC_RF_SWITCH  - RF switch control
+	 *   LR20XX_SYSTEM_DIO_FUNC_GPIO_LOW   - GPIO output low
+	 *   LR20XX_SYSTEM_DIO_FUNC_GPIO_HIGH  - GPIO output high
+	 *   LR20XX_SYSTEM_DIO_FUNC_HF_CLK_OUT - HF clock output (DIO7-11 only)
+	 *   LR20XX_SYSTEM_DIO_FUNC_LF_CLK_OUT - LF clock output (DIO7-11 only)
+	 *   LR20XX_SYSTEM_DIO_FUNC_TX_TRIGGER - TX trigger input
+	 *   LR20XX_SYSTEM_DIO_FUNC_RX_TRIGGER - RX trigger input
+	 */
+	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_5,
+	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
+	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
+	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_6,
+	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
+	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
+	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_7,
+	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
+	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
+	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_8,
+	                                                  LR20XX_SYSTEM_DIO_FUNC_IRQ,
+	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
+	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_9,
+	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
+	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
+	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_10,
+	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
+	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
+	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_11,
+	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
+	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
+
+	/* Clear any pending IRQs and configure IRQ mask for DIO8 */
+	ASSERT_LR20XX_RC( lr20xx_system_clear_irq_status(NULL, LR20XX_SYSTEM_IRQ_ALL_MASK) );
+}
+
+static void Init_lr20xx(const RadioEvents_t *e)
+{
+	lr20xx_init_frontend();
+
+    LR20xx_txDone = Radio_txDoneBottom;
+    LR20xx_rxDone = Radio_rx_done;
+    LR20xx_timeout = Radio_timeout_callback;
+    LR20xx_chipModeChange = Radio_chipModeChange;
+    LR20xx_dio8_topHalf = Radio_dio8_top_half;
+    lorahal.irqTopHalf = LR20xx_dio8_topHalf;
+
+    RadioEvents = e;
 
 #ifdef MODEM_FSK
 	ASSERT_LR20XX_RC( lr20xx_radio_common_set_pkt_type(NULL, LR20XX_RADIO_COMMON_PKT_TYPE_FSK) );
@@ -294,50 +343,6 @@ static void Init_lr20xx(const RadioEvents_t* e)
 		};
 		ASSERT_LR20XX_RC( lr20xx_radio_common_set_pa_cfg(NULL, &pa_cfg) );
 	}
-
-	/* Configure RX path for LF with boost mode */
-	ASSERT_LR20XX_RC( lr20xx_radio_common_set_rx_path(NULL, LR20XX_RADIO_COMMON_RX_PATH_LF,
-	                                                   LR20XX_RADIO_COMMON_RX_PATH_BOOST_MODE_7) );
-
-	/* Set fallback mode after TX/RX to standby RC */
-	ASSERT_LR20XX_RC( lr20xx_radio_common_set_rx_tx_fallback_mode(NULL, LR20XX_RADIO_FALLBACK_STDBY_RC) );
-
-	/* Configure all DIO pins explicitly
-	 * Options for dio_function:
-	 *   LR20XX_SYSTEM_DIO_FUNC_NONE       - Not used
-	 *   LR20XX_SYSTEM_DIO_FUNC_IRQ        - Interrupt output
-	 *   LR20XX_SYSTEM_DIO_FUNC_RF_SWITCH  - RF switch control
-	 *   LR20XX_SYSTEM_DIO_FUNC_GPIO_LOW   - GPIO output low
-	 *   LR20XX_SYSTEM_DIO_FUNC_GPIO_HIGH  - GPIO output high
-	 *   LR20XX_SYSTEM_DIO_FUNC_HF_CLK_OUT - HF clock output (DIO7-11 only)
-	 *   LR20XX_SYSTEM_DIO_FUNC_LF_CLK_OUT - LF clock output (DIO7-11 only)
-	 *   LR20XX_SYSTEM_DIO_FUNC_TX_TRIGGER - TX trigger input
-	 *   LR20XX_SYSTEM_DIO_FUNC_RX_TRIGGER - RX trigger input
-	 */
-	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_5,
-	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
-	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
-	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_6,
-	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
-	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
-	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_7,
-	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
-	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
-	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_8,
-	                                                  LR20XX_SYSTEM_DIO_FUNC_IRQ,
-	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
-	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_9,
-	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
-	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
-	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_10,
-	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
-	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
-	ASSERT_LR20XX_RC( lr20xx_system_set_dio_function(NULL, LR20XX_SYSTEM_DIO_11,
-	                                                  LR20XX_SYSTEM_DIO_FUNC_NONE,
-	                                                  LR20XX_SYSTEM_DIO_DRIVE_NONE) );
-
-	/* Clear any pending IRQs and configure IRQ mask for DIO8 */
-	ASSERT_LR20XX_RC( lr20xx_system_clear_irq_status(NULL, LR20XX_SYSTEM_IRQ_ALL_MASK) );
 
 	/* Enable TX done, RX done, timeout, error, and FIFO TX/RX interrupts on DIO8 */
 	{
@@ -463,18 +468,23 @@ static void LoRaModemConfig_lr20xx(unsigned bwKHz, uint8_t sf, uint8_t cr)
 
 static uint32_t current_rf_freq_hz = 0;
 
+lr20xx_status_t lr20xx_calibrate_band(void)
+{
+	/* Cover the entire selectable band on the LF receive path. */
+	const lr20xx_radio_common_front_end_calibration_value_t calibration[] = {
+		{ .frequency_in_hertz = 908000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
+		{ .frequency_in_hertz = 916000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
+		{ .frequency_in_hertz = 924000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
+	};
+	return lr20xx_radio_common_calibrate_front_end_helper(
+		NULL, calibration, sizeof(calibration) / sizeof(calibration[0]));
+}
+
 void SetChannel_lr20xx(unsigned hz)
 {
 	ASSERT_LR20XX_RC( lr20xx_radio_common_set_rf_freq(NULL, hz) );
 	if (current_rf_freq_hz == 0) {
-		/* Cover the entire selectable band on the LF receive path. */
-		const lr20xx_radio_common_front_end_calibration_value_t calibration[] = {
-			{ .frequency_in_hertz = 908000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
-			{ .frequency_in_hertz = 916000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
-			{ .frequency_in_hertz = 924000000, .rx_path = LR20XX_RADIO_COMMON_RX_PATH_LF },
-		};
-		ASSERT_LR20XX_RC( lr20xx_radio_common_calibrate_front_end_helper(
-			NULL, calibration, sizeof(calibration) / sizeof(calibration[0])) );
+		ASSERT_LR20XX_RC(lr20xx_calibrate_band());
 	}
 	current_rf_freq_hz = hz;
 }

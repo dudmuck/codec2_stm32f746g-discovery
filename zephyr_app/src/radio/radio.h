@@ -75,6 +75,10 @@ typedef struct {
 extern lorahal_t lorahal;
 
 void radio_print_last_rx(void);
+#define RADIO_CHANNEL_COUNT 24U
+unsigned radio_channel_hz(unsigned channel);
+unsigned radio_nearest_channel(unsigned hz);
+void radio_select_startup_channel(unsigned channel);
 unsigned radio_selected_frequency(void);
 int radio_frequency_channel(unsigned hz);
 void radio_print_frequency(void);

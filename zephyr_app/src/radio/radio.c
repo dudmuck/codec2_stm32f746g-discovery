@@ -20,13 +20,36 @@ lorahal_t lorahal;
 
 #define CHANNEL_FIRST_HZ 903600000U
 #define CHANNEL_STEP_HZ    1000000U
-#define CHANNEL_LAST_HZ  926600000U
+#define CHANNEL_LAST_HZ  (CHANNEL_FIRST_HZ + (RADIO_CHANNEL_COUNT - 1) * CHANNEL_STEP_HZ)
 
 static atomic_t selected_frequency = CONFIG_APP_RF_FREQ_HZ;
 
 unsigned radio_selected_frequency(void)
 {
 	return atomic_get(&selected_frequency);
+}
+
+unsigned radio_channel_hz(unsigned channel)
+{
+	return CHANNEL_FIRST_HZ + channel * CHANNEL_STEP_HZ;
+}
+
+unsigned radio_nearest_channel(unsigned hz)
+{
+	if (hz <= CHANNEL_FIRST_HZ) {
+		return 0;
+	}
+	if (hz >= CHANNEL_LAST_HZ) {
+		return RADIO_CHANNEL_COUNT - 1;
+	}
+	return (hz - CHANNEL_FIRST_HZ + CHANNEL_STEP_HZ / 2) / CHANNEL_STEP_HZ;
+}
+
+void radio_select_startup_channel(unsigned channel)
+{
+	if (channel < RADIO_CHANNEL_COUNT) {
+		atomic_set(&selected_frequency, radio_channel_hz(channel));
+	}
 }
 
 int radio_frequency_channel(unsigned hz)
@@ -68,7 +91,7 @@ bool radio_step_frequency(bool up)
 		unsigned offset = hz - CHANNEL_FIRST_HZ;
 		unsigned step = up ? offset / CHANNEL_STEP_HZ + 1 : (offset - 1) / CHANNEL_STEP_HZ;
 
-		next = CHANNEL_FIRST_HZ + step * CHANNEL_STEP_HZ;
+		next = radio_channel_hz(step);
 	}
 	lorahal.standby();
 	lorahal.setChannel(next);

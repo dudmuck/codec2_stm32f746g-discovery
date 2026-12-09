@@ -17,6 +17,14 @@ config APP_RF_FREQ_HZ
 	range 903000000 927000000
 	default 917600000
 
+config APP_CHANNEL_SCAN
+	bool "Startup RF channel scan"
+	default y
+
+config APP_CHANNEL_SCAN_BENCH
+	bool "Enable conducted channel scan diagnostics and carrier"
+	depends on APP_CHANNEL_SCAN && APP_ADR
+
 config APP_TX_DBM
 	int "Transmit power [dBm]"
 	range -9 22

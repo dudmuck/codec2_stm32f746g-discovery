@@ -80,6 +80,9 @@ static void print_help(void)
 	printf("  In ADR: V packet trace, M measure RX, G packet burst, I measurement profile\r\n");
 	printf("  J: use repeating ABC... payload for capture and replay\r\n");
 	printf("  P: next bench PA row   p: restore row 0\r\n");
+#ifdef CONFIG_APP_CHANNEL_SCAN_BENCH
+	printf("  Conducted bench only: Y carrier on/off, +/-/=: carrier offset\r\n");
+#endif
 #endif
 	printf("  R: reset MCU\r\n");
 }
@@ -111,6 +114,11 @@ static void run_command(uint8_t c)
 #ifdef CONFIG_APP_ADR
 #ifdef CONFIG_APP_FHSS_CAD_BENCH
 	if (adr_enabled() && adr_cad_bench_command(c)) {
+		return;
+	}
+#endif
+#ifdef CONFIG_APP_CHANNEL_SCAN_BENCH
+	if (adr_enabled() && adr_carrier_command(c)) {
 		return;
 	}
 #endif

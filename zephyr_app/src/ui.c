@@ -22,6 +22,7 @@
 #include "app.h"
 #include "adr_format.h"
 #include "audio.h"
+#include "channel_scan.h"
 #include "lr20xx.h"
 #include "radio.h"
 #include "ui.h"
@@ -70,6 +71,20 @@ static bool radio_audio_ok;
 
 /* rate selection screen */
 static lv_obj_t *msg_label;
+static lv_obj_t *rate_screen;
+static lv_obj_t *rate_frequency;
+
+#ifdef CONFIG_APP_CHANNEL_SCAN
+static struct k_spinlock scan_lock;
+static struct scan_view scan_snapshot;
+static atomic_t scan_visible;
+static lv_obj_t *scan_screen;
+static lv_obj_t *scan_bars[RADIO_CHANNEL_COUNT];
+static lv_obj_t *scan_peaks[RADIO_CHANNEL_COUNT];
+static lv_obj_t *scan_marks[RADIO_CHANNEL_COUNT];
+static lv_obj_t *scan_readout;
+static lv_obj_t *scan_use;
+#endif
 
 /* radio screen */
 static lv_obj_t *bw_label;
@@ -147,6 +162,24 @@ static void mic_btn_cb(lv_event_t *e)
 	}
 }
 
+static void cmd_btn_cb(lv_event_t *e)
+{
+	app_post_cmd((uint8_t)(intptr_t)lv_event_get_user_data(e));
+}
+
+static void refresh_frequency(lv_obj_t *label)
+{
+	unsigned hz = radio_selected_frequency();
+	int channel = radio_frequency_channel(hz);
+
+	if (channel >= 0) {
+		lv_label_set_text_fmt(label, "ch %d  %u.%u MHz", channel,
+				      hz / 1000000, (hz / 100000) % 10);
+	} else {
+		lv_label_set_text_fmt(label, "%u.%06u MHz", hz / 1000000, hz % 1000000);
+	}
+}
+
 static void build_rate_screen(void)
 {
 	lv_obj_t *scr = make_screen();
@@ -195,16 +228,133 @@ static void build_rate_screen(void)
 
 	msg_label = make_label(scr, "", &lv_font_montserrat_14, 260, 240);
 	lv_obj_set_style_text_color(msg_label, COLOR_RED, 0);
+	rate_screen = scr;
+	rate_frequency = make_label(scr, "", &lv_font_montserrat_14, 264, 48);
+	refresh_frequency(rate_frequency);
+#ifdef CONFIG_APP_CHANNEL_SCAN
+	make_button(scr, "SCAN", &lv_font_montserrat_14, 264, 126, 84, 40,
+		    cmd_btn_cb, SCAN_BACK);
+#endif
 
 	lv_screen_load(scr);
 }
 
-/* ---- radio screen ---------------------------------------------------------- */
+#ifdef CONFIG_APP_CHANNEL_SCAN
+#define PLOT_X 46
+#define PLOT_TOP 31
+#define PLOT_BOTTOM 217
+#define BAR_STEP 18
+#define DBM_BOTTOM (-1150)
+#define DBM_TOP (-350)
 
-static void cmd_btn_cb(lv_event_t *e)
+static int scan_y(int dbm_tenths)
 {
-	app_post_cmd((uint8_t)(intptr_t)lv_event_get_user_data(e));
+	int level = CLAMP(dbm_tenths, DBM_BOTTOM, DBM_TOP) - DBM_BOTTOM;
+
+	return PLOT_BOTTOM - level * (PLOT_BOTTOM - PLOT_TOP) / (DBM_TOP - DBM_BOTTOM);
 }
+
+static lv_obj_t *scan_rect(lv_obj_t *parent, int x, int y, int width, int height, lv_color_t color)
+{
+	lv_obj_t *rect = lv_obj_create(parent);
+
+	lv_obj_remove_style_all(rect);
+	lv_obj_remove_flag(rect, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+	lv_obj_set_pos(rect, x, y);
+	lv_obj_set_size(rect, width, height);
+	lv_obj_set_style_bg_color(rect, color, 0);
+	lv_obj_set_style_bg_opa(rect, LV_OPA_COVER, 0);
+	return rect;
+}
+
+static void build_scan_screen(void)
+{
+	lv_obj_t *title;
+	lv_obj_t *header;
+
+	scan_screen = make_screen();
+	header = scan_rect(scan_screen, 0, 0, 480, 27, COLOR_BLUE);
+	title = make_label(header, CONFIG_APP_BOARD_LABEL, &lv_font_montserrat_14, 8, 5);
+	lv_obj_set_style_text_color(title, COLOR_WHITE, 0);
+	title = make_label(header, "Channel scan (dBm)", &lv_font_montserrat_14, 174, 5);
+	lv_obj_set_style_text_color(title, COLOR_WHITE, 0);
+	for (int dbm = -115; dbm <= -35; dbm += 10) {
+		int y = scan_y(dbm * 10);
+		lv_obj_t *label = make_label(scan_screen, "", &lv_font_montserrat_14, 3, y - 7);
+
+		lv_label_set_text_fmt(label, "%d", dbm);
+		scan_rect(scan_screen, PLOT_X, y, 432, 1, lv_color_hex(0xd6d6d6));
+	}
+	for (unsigned ch = 0; ch < RADIO_CHANNEL_COUNT; ch++) {
+		int x = PLOT_X + ch * BAR_STEP;
+
+		scan_bars[ch] = scan_rect(scan_screen, x + 3, PLOT_BOTTOM, 12, 1, COLOR_GREEN);
+		scan_peaks[ch] = scan_rect(scan_screen, x + 2, PLOT_BOTTOM, 14, 2, COLOR_BLACK);
+		scan_marks[ch] = scan_rect(scan_screen, x + 3, PLOT_BOTTOM + 2, 12, 3, COLOR_BLUE);
+		lv_obj_t *target = scan_rect(scan_screen, x, PLOT_TOP, BAR_STEP,
+					     PLOT_BOTTOM - PLOT_TOP + 6, COLOR_WHITE);
+
+		lv_obj_set_style_bg_opa(target, LV_OPA_TRANSP, 0);
+		lv_obj_add_flag(target, LV_OBJ_FLAG_CLICKABLE);
+		lv_obj_add_event_cb(target, cmd_btn_cb, LV_EVENT_CLICKED,
+				    (void *)(intptr_t)(SCAN_SELECT + ch));
+	}
+	scan_readout = make_label(scan_screen, "", &lv_font_montserrat_14, 46, 223);
+	make_button(scan_screen, "BACK", &lv_font_montserrat_14, 10, 243, 90, 28, cmd_btn_cb, SCAN_BACK);
+	make_button(scan_screen, "CLR", &lv_font_montserrat_14, 195, 243, 90, 28, cmd_btn_cb, SCAN_CLEAR);
+	scan_use = make_button(scan_screen, "USE", &lv_font_montserrat_14, 380, 243, 90, 28,
+			       cmd_btn_cb, SCAN_USE);
+}
+
+static void refresh_scan_screen(void)
+{
+	struct scan_view view;
+	k_spinlock_key_t key = k_spin_lock(&scan_lock);
+
+	view = scan_snapshot;
+	k_spin_unlock(&scan_lock, key);
+	unsigned quiet = 0;
+	int session = radio_frequency_channel(radio_selected_frequency());
+
+	for (unsigned ch = 1; ch < RADIO_CHANNEL_COUNT; ch++) {
+		if (view.bar[ch] < view.bar[quiet]) {
+			quiet = ch;
+		}
+	}
+	for (unsigned ch = 0; ch < RADIO_CHANNEL_COUNT; ch++) {
+		int rise = view.bar[ch] - view.bar[quiet];
+		int y = scan_y(view.bar[ch]);
+		lv_color_t color = rise < 10 ? lv_color_hex(0x228247) :
+				   rise <= 30 ? lv_color_hex(0xd38412) : COLOR_RED;
+
+		lv_obj_set_y(scan_bars[ch], y);
+		lv_obj_set_height(scan_bars[ch], MAX(1, PLOT_BOTTOM - y));
+		lv_obj_set_style_bg_color(scan_bars[ch], color, 0);
+		lv_obj_set_style_outline_width(scan_bars[ch], ch == session ? 1 : 0, 0);
+		lv_obj_set_style_outline_color(scan_bars[ch], COLOR_BLACK, 0);
+		lv_obj_set_y(scan_peaks[ch], scan_y(view.peak[ch]));
+		lv_obj_set_flag(scan_peaks[ch], LV_OBJ_FLAG_HIDDEN, view.peak[ch] == INT16_MIN);
+		lv_obj_set_flag(scan_marks[ch], LV_OBJ_FLAG_HIDDEN, ch != quiet && ch != view.selected);
+		lv_obj_set_style_bg_color(scan_marks[ch], ch == view.selected ? COLOR_BLUE : COLOR_GREEN, 0);
+	}
+	lv_obj_set_state(scan_use, LV_STATE_DISABLED, view.selected < 0);
+	int ch = view.selected < 0 ? (int)quiet : view.selected;
+	unsigned hz = radio_channel_hz(ch);
+	int avg = -view.bar[ch];
+	int peak = -view.peak[ch];
+	int rise = view.bar[ch] - view.bar[quiet];
+	char peak_text[20] = "";
+
+	if (view.peak[ch] != INT16_MIN) {
+		snprintf(peak_text, sizeof(peak_text), "  -%d.%d peak", peak / 10, peak % 10);
+	}
+	lv_label_set_text_fmt(scan_readout, "%sch %d  %u.%u MHz  -%d.%d dBm avg%s  +%d.%d dB",
+			      view.selected < 0 ? "Quietest  " : "", ch, hz / 1000000,
+			      (hz / 100000) % 10, avg / 10, avg % 10, peak_text, rise / 10, rise % 10);
+}
+#endif
+
+/* ---- radio screen ---------------------------------------------------------- */
 
 #ifdef CONFIG_APP_ADR
 static void adr_btn_cb(lv_event_t *e)
@@ -285,7 +435,13 @@ static void build_radio_screen(void)
 	lv_obj_set_style_pad_hor(opmode_label, 8, 0);
 	lv_obj_align(opmode_label, LV_ALIGN_BOTTOM_RIGHT, -6, -6);
 
-	lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_NONE, 0, 0, true);
+	lv_screen_load(scr);
+	lv_obj_delete(rate_screen);
+#ifdef CONFIG_APP_CHANNEL_SCAN
+	if (scan_screen) {
+		lv_obj_delete(scan_screen);
+	}
+#endif
 	radio_screen_shown = true;
 }
 
@@ -361,15 +517,8 @@ static void refresh_radio_screen(void)
 	}
 	v = radio_selected_frequency();
 	if (v != shown_frequency) {
-		int channel = radio_frequency_channel(v);
-
 		shown_frequency = v;
-		if (channel >= 0) {
-			lv_label_set_text_fmt(channel_label, "ch %d  %u.%u MHz", channel,
-					      v / 1000000, (v / 100000) % 10);
-		} else {
-			lv_label_set_text_fmt(channel_label, "%u.%06u MHz", v / 1000000, v % 1000000);
-		}
+		refresh_frequency(channel_label);
 	}
 	v = lora_payload_length;
 	if (v != shown_pktlen) {
@@ -462,6 +611,24 @@ static void refresh_timer_cb(lv_timer_t *timer)
 	if (atomic_test_and_clear_bit(&requests, REQ_RADIO_SCREEN)) {
 		build_radio_screen();
 	}
+#ifdef CONFIG_APP_CHANNEL_SCAN
+	if (!radio_screen_shown && atomic_get(&scan_visible)) {
+		if (!scan_screen) {
+			build_scan_screen();
+		}
+		if (lv_screen_active() != scan_screen) {
+			lv_screen_load(scan_screen);
+			lv_timer_set_period(timer, 20);
+		}
+		if (atomic_test_and_clear_bit(&scan_visible, 1)) {
+			refresh_scan_screen();
+		}
+	} else if (!radio_screen_shown && lv_screen_active() != rate_screen) {
+		refresh_frequency(rate_frequency);
+		lv_screen_load(rate_screen);
+		lv_timer_set_period(timer, UI_REFRESH_MS);
+	}
+#endif
 	if (radio_screen_shown) {
 		refresh_radio_screen();
 	}
@@ -511,6 +678,22 @@ void ui_show_message(const char *msg)
 	message_text = msg;
 	atomic_set_bit(&requests, REQ_MESSAGE);
 }
+
+#ifdef CONFIG_APP_CHANNEL_SCAN
+void ui_show_scan(bool show)
+{
+	atomic_set(&scan_visible, show);
+}
+
+void ui_update_scan(const struct scan_view *view)
+{
+	k_spinlock_key_t key = k_spin_lock(&scan_lock);
+
+	scan_snapshot = *view;
+	k_spin_unlock(&scan_lock, key);
+	atomic_set_bit(&scan_visible, 1);
+}
+#endif
 
 void ui_show_radio(const char *title, bool audio_ok)
 {
