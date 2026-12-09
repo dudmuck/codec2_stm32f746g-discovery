@@ -1,0 +1,8 @@
+stage,tx,rx,rx_shield,sf,bw_khz,bytes,profile,lda_db,sent,good,wrong,dup,overflow,per_pct,median_snr_db,median_signal_dbm,purpose
+reference,B,A,newer,12,1000,68,R7,0.0,16,16,0,0,0,0.0,5.0,-99.0,
+fit,B,A,newer,7,125,164,H0,24.4,200,200,0,0,0,0.0,-7.0,-124.0,
+fit,B,A,newer,7,125,164,H0,25.1,200,193,7,0,0,3.5,-7.75,-125.0,
+fit,B,A,newer,8,125,84,H1,27.1,200,200,0,0,0,0.0,-10.0,-127.0,
+fit,B,A,newer,8,125,84,H1,27.8,200,198,2,0,0,1.0,-10.75,-128.0,
+fit,B,A,newer,9,125,44,H2,30.2,200,200,0,0,0,0.0,-13.25,-130.0,
+fit,B,A,newer,9,125,44,H2,30.9,200,191,9,0,0,4.5,-14.0,-131.0,

@@ -78,3 +78,57 @@ beyond the preamble, and acquired 11 of 20 strong bursts even with
 preamble-only detection.
 
 [CAD measurements](fhss_cad.csv)
+
+## Weak-signal acquisition
+
+The follow-up sent 100 bounded bursts per cell at 917.8 MHz, B → A.
+It tested the settings that acquired at least 19 of 20 strong-reference
+bursts. The best column gives the highest tested attenuation that
+achieved at least 99%. The next weaker column brackets it. These are
+observed sample rates.
+
+| SF | Symbols | Fast | Preamble only | Best measured ≥99% cell | Adjacent failure or strong reference |
+|---:|---:|:---:|:---:|---|---|
+| 7 | 1 | Off | On | 24.1 dB, 99/100 | 24.8 dB, 86/100 |
+| 7 | 1 | On | On | 23.3 dB, 100/100 | 24.1 dB, 98/100 |
+| 7 | 2 | Off | Off | — | 0 dB, 90/100 |
+| 7 | 2 | Off | On | 24.1 dB, 100/100 | 24.8 dB, 98/100 |
+| 7 | 2 | On | On | 24.8 dB, 99/100 | 25.6 dB, 95/100 |
+| 8 | 1 | Off | On | 25.2 dB, 100/100 | 26.0 dB, 88/100 |
+| 8 | 1 | On | On | 24.5 dB, 99/100 | 25.2 dB, 97/100 |
+| 8 | 2 | Off | On | 25.2 dB, 100/100 | 26.0 dB, 98/100 |
+| 8 | 2 | On | On | 26.8 dB, 100/100 | 27.5 dB, 96/100 |
+| 9 | 1 | Off | On | 27.6 dB, 99/100 | 28.4 dB, 92/100 |
+| 9 | 1 | On | On | 26.9 dB, 99/100 | 27.6 dB, 94/100 |
+
+Each of the leading preamble-only settings also ran 1,000 quiet
+sweeps. All three reported zero detections.
+
+| SF | Symbols | Fast | Receiver | Mean / max sweep (ms) | Quiet sweeps with detections |
+|---:|---:|:---:|:---:|---:|---:|
+| 7 | 2 | On | A | 66.39 / 68.35 | 0 / 1,000 |
+| 8 | 2 | On | B | 119.80 / 123.63 | 0 / 1,000 |
+| 9 | 1 | Off | A | 227.51 / 227.55 | 0 / 1,000 |
+
+## Same-channel comparison and decision
+
+The packet references below repeated the full-length 125 kHz
+measurements at the CAD transmit frequency of 917.8 MHz, B → A.
+
+| Mode | Best CAD settings, preamble only | Data LDA at 1% PER | Highest tested LDA with ≥99/100 sync | Sync minus data |
+|---|---|---:|---:|---:|
+| H0 | SF7, 2 symbols, fast | 24.60 dB | 24.80 dB | +0.20 dB |
+| H1 | SF8, 2 symbols, fast | 27.80 dB | 26.80 dB | −1.00 dB |
+| H2 | SF9, 1 symbol, fast off | 30.36 dB | 27.60 dB | −2.76 dB |
+
+On this bench, H2 can acquire with 50 channels and the planned
+preamble when the signal is strong enough. Its best observed sync
+point was about 5 dB below the ADR rung 8 data-packet attenuation
+point. The results support a no-go for FHSS as a range improvement.
+Frequency diversity remains a separate reason to consider FHSS.
+This bench test measured quiet acquisition and sensitivity.
+
+Both boards returned to the normal 917.6 MHz measurement build and
+parked at fixed 64K on PA row 8. The LDA returned to 0 dB and 917.6 MHz.
+
+[917.8 MHz per-cell packet counts and SNR](fhss_cad_channel_sensitivity.csv)
