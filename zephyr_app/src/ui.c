@@ -98,6 +98,7 @@ static lv_obj_t *fixed_radio_buttons[6];
 #ifdef CONFIG_APP_ADR
 static lv_obj_t *adr_label;
 static lv_obj_t *adr_button;
+static lv_obj_t *radio_title_label;
 #endif
 static bool radio_screen_shown;
 
@@ -212,6 +213,10 @@ static void build_rate_screen(void)
 		make_button(scr, modeStr[i], &lv_font_montserrat_24,
 			    20 + col * 120, 42 + row * 45, 100, 38, rate_btn_cb, i);
 	}
+#ifdef CONFIG_APP_ADR
+	make_button(scr, "ADR", &lv_font_montserrat_24, 140, 222, 100, 38,
+		    cmd_btn_cb, CMD_START_ADR);
+#endif
 
 	/* microphone enables, both on by default */
 	btn = make_button(scr, "micRight", &lv_font_montserrat_14, 360, 80, 100, 44, mic_btn_cb, 0);
@@ -392,6 +397,9 @@ static void build_radio_screen(void)
 	/* which microphones, which rate */
 	label = lv_label_create(scr);
 	lv_label_set_text(label, radio_title);
+#ifdef CONFIG_APP_ADR
+	radio_title_label = label;
+#endif
 	lv_obj_set_style_text_font(label, &lv_font_montserrat_24, 0);
 	lv_obj_align(label, LV_ALIGN_TOP_MID, 0, 2);
 
@@ -569,9 +577,12 @@ static void refresh_radio_screen(void)
 	if (adr_changed && (shown_adr < 0 || (adr != 0) != (shown_adr != 0))) {
 		lv_label_set_text(lv_obj_get_child(adr_button, 0), adr ? "ADR ON" : "ADR OFF");
 		if (adr) {
+			lv_label_set_text_fmt(radio_title_label, "%c  ADR  %c",
+					      micLeftEn ? 'L' : ' ', micRightEn ? 'R' : ' ');
 			lv_obj_add_state(adr_button, LV_STATE_CHECKED);
 			lv_obj_add_flag(pktlen_label, LV_OBJ_FLAG_HIDDEN);
 		} else {
+			lv_label_set_text(radio_title_label, radio_title);
 			lv_obj_remove_state(adr_button, LV_STATE_CHECKED);
 			lv_obj_remove_flag(pktlen_label, LV_OBJ_FLAG_HIDDEN);
 		}

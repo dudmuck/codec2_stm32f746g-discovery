@@ -86,6 +86,7 @@ void stream_wake_encoder(void);
 #define CMD_PKTLEN_DOWN 0x81
 #define CMD_ADR_ON     0x82
 #define CMD_ADR_OFF    0x83
+#define CMD_START_ADR  0x84
 #define CMD_RATE_SELECT 0x90    /* + rate index 0..8 */
 
 void console_init(void);

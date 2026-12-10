@@ -142,15 +142,19 @@ not the hardware drivers.
     ./matrix.sh 3 TD dbl_     # same, with both stations keying up at once
     python3 frequency_test.py # off-grid boot, channel limits and busy rejection
     ./build/channel_scan_test # linear average, four-sweep history, peak and CLR
+    python3 adr_start_test.py # startup ADR and 16K fallback
 
 See the comments in `run.sh` for the options.
 
 ## Adaptive data rate
 
-The firmware boots in fixed-rate mode. After selecting a rate, tap
-**ADR OFF** on the radio screen or press `A` on the console to enter ADR.
-Tap **ADR ON** or press `A` again to return to the fixed rate. Mode
-changes take effect when the radio is idle. The idle ADR radio listens
+At the opening screen, tap **ADR** or press `A` to start in adaptive mode.
+Choose a numbered rate to start in fixed mode. The radio screen title
+shows **ADR** or the fixed Opus rate, alongside the microphone indicators.
+Tap the ADR button or press `A` on the console to change modes while idle.
+Turning ADR off restores the selected fixed rate, or 16K by default
+if you started in ADR (`CONFIG_APP_ADR_FALLBACK_RATE`).
+The idle ADR radio listens
 on SF12 / 500 kHz. Use the blue button or `t` and `r` to transmit.
 A station starts on rung 8 and uses a fresh request from the peer on its
 next transmission. The other board follows the announce and returns to

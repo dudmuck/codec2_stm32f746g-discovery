@@ -126,6 +126,28 @@ static void touch_script(double duration)
 	app_post_cmd(CMD_ADR_OFF);
 }
 
+static void startup_adr_script(void)
+{
+	/* A transmits in ADR, then both return to fixed 16K and B transmits. */
+	if (is_a) {
+		app_post_cmd('1');
+		at(0.3);
+		ptt(1);
+		at(2.3);
+		ptt(0);
+	}
+	at(4.0);
+	app_post_cmd(CMD_ADR_OFF);
+	app_post_cmd('.');
+	if (!is_a) {
+		at(4.5);
+		ptt(1);
+		at(6.5);
+		ptt(0);
+	}
+	at(8.0);
+}
+
 /* Node a talks, node b answers, node a talks again.  With flag D node b also
  * keys up for a second in the middle of a's first over. */
 static void frequency_script(double duration, bool adr)
@@ -165,7 +187,12 @@ static void *script(void *arg)
 	usleep(300000);
 	bool manual_adr = strchr(flags, 'A') != NULL;
 	bool adaptive = strchr(flags, 'N') != NULL;
-	app_post_cmd(manual_adr || adaptive ? '3' : '0' + rate);
+	bool startup_adr = strchr(flags, 'Z') != NULL;
+	if (startup_adr) {
+		app_post_cmd(is_a ? CMD_START_ADR : 'A');
+	} else {
+		app_post_cmd(manual_adr || adaptive ? '3' : '0' + rate);
+	}
 	usleep(1500000);
 	if (manual_adr || adaptive) {
 		app_post_cmd('A');
@@ -198,6 +225,8 @@ static void *script(void *arg)
 		at(d);
 	} else if (adaptive) {
 		adaptive_script(d);
+	} else if (startup_adr) {
+		startup_adr_script();
 	} else if (strchr(flags, 'W')) {
 		touch_script(d);
 	} else if (strchr(flags, 'Y')) {
@@ -219,7 +248,7 @@ static void *script(void *arg)
 		at(d + 1.8); ptt(1);
 		at(2 * d + 1.8); ptt(0);
 	}
-	if (!measure && !adaptive && !strchr(flags, 'Y')) {
+	if (!measure && !adaptive && !startup_adr && !strchr(flags, 'Y')) {
 		at(3 * d + 6.0);
 	}
 	app_post_cmd('?');

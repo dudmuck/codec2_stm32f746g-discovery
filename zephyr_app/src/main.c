@@ -81,6 +81,9 @@ static void print_rate_menu(void)
 	printf("Select Opus rate:\r\n");
 	printf("  0: 6K   1: 8K   2: 12K  3: 16K  4: 24K\r\n");
 	printf("  5: 32K  6: 48K  7: 64K  8: 96K\r\n");
+#ifdef CONFIG_APP_ADR
+	printf("  A: ADR (fixed fallback %s)\r\n", modeStr[CONFIG_APP_ADR_FALLBACK_RATE]);
+#endif
 	radio_print_frequency();
 #ifdef CONFIG_APP_CHANNEL_SCAN
 	printf("  X: scan RF channels\r\n");
@@ -88,13 +91,14 @@ static void print_rate_menu(void)
 }
 
 /* Wait for a rate from the touch screen or the console and create the codec. */
-static void select_rate(void)
+static bool select_rate(void)
 {
 	print_rate_menu();
 
-	while (ow == NULL) {
+	for (;;) {
 		int rate = -1;
 		int c = console_getc();
+		bool start_in_adr = false;
 
 #ifdef CONFIG_APP_CHANNEL_SCAN
 		if (c == 'X') {
@@ -108,6 +112,13 @@ static void select_rate(void)
 			continue;
 		}
 
+#ifdef CONFIG_APP_ADR
+		if (c == CMD_START_ADR || c == 'A') {
+			rate = CONFIG_APP_ADR_FALLBACK_RATE;
+			start_in_adr = true;
+			printf("Selected ADR at startup (fixed fallback %s)\r\n", modeStr[rate]);
+		} else
+#endif
 		if (c >= CMD_RATE_SELECT && c < CMD_RATE_SELECT + OPUS_WRAPPER_MODE_96K + 1) {
 			rate = c - CMD_RATE_SELECT;
 		} else if (c < 0x80) {
@@ -132,6 +143,7 @@ static void select_rate(void)
 			ui_show_message("opus_wrapper_create() failed");
 		} else {
 			selected_bitrate = rate;
+			return start_in_adr;
 		}
 	}
 }
@@ -198,7 +210,7 @@ int main(void)
 
 	ui_start();
 
-	select_rate();
+	bool start_in_adr = select_rate();
 
 	configure_radio();
 
@@ -213,6 +225,10 @@ int main(void)
 	ui_show_radio(title, audio_ok);
 
 	stream_init();
+	if (start_in_adr) {
+		/* Process after stream_run() sets up the initial fixed receiver. */
+		app_post_cmd(CMD_ADR_ON);
+	}
 	stream_run();
 
 	return 0;

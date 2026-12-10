@@ -63,6 +63,15 @@ config APP_ADR
 	depends on APP_MODEM_LORA
 	default y
 
+config APP_ADR_FALLBACK_RATE
+	int "Fixed Opus rate index after starting in ADR"
+	depends on APP_ADR
+	range 0 8
+	default 3
+	help
+	  The Opus rate index (as in modeStr) used when ADR is turned off
+	  after choosing ADR at startup.
+
 config APP_FHSS_CAD_BENCH
 	bool "Enable the conducted FHSS CAD bench test"
 	depends on APP_ADR
