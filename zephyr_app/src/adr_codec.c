@@ -4,7 +4,7 @@
 
 #include "audio.h"
 #include "codec2.h"
-#include "codec2_fdmdv.h"
+#include "codec2_resample.h"
 #include "opus_wrapper.h"
 
 #if defined(__ZEPHYR__) && (defined(CONFIG_APP_ADR) || defined(CONFIG_APP_CODEC2_700C_LOOPBACK))

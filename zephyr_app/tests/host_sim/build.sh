@@ -21,12 +21,15 @@ if [ ! -f "$B/opus/libopus.a" ]; then
 fi
 
 # Native Codec2 for the ADR stream, with the same three speech modes.
-if [ ! -f "$B/codec2/src/libcodec2.a" ] || [ ! -f "$B/codec2/.adr-700c" ]; then
+# The stamp names the submodule commit, so that moving it rebuilds the library.
+C2_STAMP=$B/codec2/.adr-700c-$(git -C "$R/codec2" rev-parse HEAD)
+if [ ! -f "$B/codec2/src/libcodec2.a" ] || [ ! -f "$C2_STAMP" ]; then
+  rm -rf "$B/codec2"
   cmake -S "$R/codec2" -B "$B/codec2" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
         -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections -DCODEC2_MODE_EN_DEFAULT=0 -DCODEC2_MODE_3200_EN=1 -DCODEC2_MODE_1600_EN=1 -DCODEC2_MODE_700C_EN=1" \
         > "$B/codec2-cmake.log" 2>&1
   cmake --build "$B/codec2" --target codec2 -j 8 > "$B/codec2-build.log" 2>&1
-  touch "$B/codec2/.adr-700c"
+  touch "$C2_STAMP"
 fi
 
 CF="-std=gnu11 -O1 -g -pthread -Wall -Wno-unused-function $SAN \
@@ -35,7 +38,7 @@ CF="-std=gnu11 -O1 -g -pthread -Wall -Wno-unused-function $SAN \
  -DCONFIG_APP_CODEC_STACK_SIZE=32768 -DCONFIG_MAIN_THREAD_PRIORITY=4"
 O=$B/obj_$OUT; mkdir -p "$O"
 # the application, unmodified
-for f in $A/adr_codec.c $A/adr_format.c $A/adr_policy.c $A/adr_stream.c $A/stream.c $A/console.c $A/sine_table.c $A/radio/radio.c $A/radio/radio_lr20xx.c $A/radio/lr20xx.c \
+for f in $A/adr_codec.c $A/codec2_resample.c $A/adr_format.c $A/adr_policy.c $A/adr_stream.c $A/stream.c $A/console.c $A/sine_table.c $A/radio/radio.c $A/radio/radio_lr20xx.c $A/radio/lr20xx.c \
          $D/src/lr20xx_system.c $D/src/lr20xx_radio_common.c $D/src/lr20xx_radio_fifo.c \
          $D/src/lr20xx_workarounds.c $D/src/lr20xx_regmem.c $D/src/lr20xx_radio_lora.c \
          $HERE/sim_kernel.c $HERE/sim_radio.c $HERE/sim_audio.c $HERE/sim_main.c; do

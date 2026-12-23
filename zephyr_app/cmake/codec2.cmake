@@ -1,10 +1,16 @@
-# Codec2's speech modes and the 48 kHz sample-rate converters. Section GC
-# drops the unrelated modem routines in fdmdv.c and the disabled codec modes.
+# Codec2's speech modes and the 48 kHz sample-rate converters kept in
+# src/codec2_resample.c. Section GC drops the disabled codec modes.
 set(CODEC2_SRC ${REPO_ROOT}/codec2/src)
-set(CODEC2_VERSION_MAJOR 1)
-set(CODEC2_VERSION_MINOR 2)
+set(CODEC2_VERSION_MAJOR 2)
+set(CODEC2_VERSION_MINOR 0)
 set(CODEC2_VERSION_PATCH 0)
 set(CODEC2_VERSION "${CODEC2_VERSION_MAJOR}.${CODEC2_VERSION_MINOR}.${CODEC2_VERSION_PATCH}")
+# codec2.c reports the submodule commit, which Codec2's own build would provide.
+execute_process(COMMAND git -C ${REPO_ROOT}/codec2 rev-parse --short HEAD
+  OUTPUT_VARIABLE CODEC2_GIT_HASH OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT CODEC2_GIT_HASH)
+  set(CODEC2_GIT_HASH unknown)
+endif()
 set(CODEC2_HEADERS ${CMAKE_CURRENT_BINARY_DIR}/codec2_headers)
 configure_file(${REPO_ROOT}/codec2/cmake/version.h.in ${CODEC2_HEADERS}/codec2/version.h @ONLY)
 zephyr_library_named(codec2_speech)
@@ -12,7 +18,7 @@ zephyr_library_sources(
   ${CMAKE_CURRENT_SOURCE_DIR}/src/codec2_alloc.c
   ${CODEC2_SRC}/codec2.c
   ${CODEC2_SRC}/codec2_fft.c
-  ${CODEC2_SRC}/fdmdv.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/codec2_resample.c
   ${CODEC2_SRC}/interp.c
   ${CODEC2_SRC}/kiss_fft.c
   ${CODEC2_SRC}/kiss_fftr.c
@@ -30,6 +36,7 @@ zephyr_library_sources(
 zephyr_library_include_directories(${CODEC2_SRC} ${CODEC2_HEADERS})
 zephyr_library_compile_definitions(
   __EMBEDDED__
+  GIT_HASH="${CODEC2_GIT_HASH}"
   CODEC2_MODE_EN_DEFAULT=0
   CODEC2_MODE_1600_EN=1
   CODEC2_MODE_3200_EN=1
